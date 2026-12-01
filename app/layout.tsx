@@ -9,6 +9,7 @@
  * 子页面可通过 generateMetadata 覆盖。
  */
 import type { Metadata } from 'next'
+import Script from 'next/script'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import SiteFrame from '@/components/SiteFrame'
@@ -78,6 +79,12 @@ export default function RootLayout({
 
         {/* 底部版权信息栏 */}
         <Footer />
+        <Script
+          src="https://stats.guanyan.me/script.js"
+          strategy="afterInteractive"
+          data-website-id="6fca0839-53ed-42b5-bebc-1dcd659db3ef"
+          data-domains="guanyan.me"
+        />
       </body>
     </html>
   )

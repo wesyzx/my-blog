@@ -85,6 +85,7 @@ test('edits and renames retain explicit IDs; a complete export can withdraw the 
   assert.equal(previous.entries[0].id, renamed.entries[0].id)
   assert.notEqual(previous.revision, renamed.revision)
   assert.deepEqual(await build([anchor, note(notePath, source('初稿', 'false'))]), snapshotOf([]))
+  assert.deepEqual(await build([anchor, note(notePath, '---\n---\n无发布属性')]), snapshotOf([]))
   assert.deepEqual(await build([anchor]), snapshotOf([]))
   assert.deepEqual(await build([anchor, note(notePath, '', { deleted: true })]), snapshotOf([]))
 })
@@ -92,6 +93,8 @@ test('edits and renames retain explicit IDs; a complete export can withdraw the 
 test('incomplete or conflicting exports fail before an empty or partial snapshot can be returned', async (t) => {
   const { build } = await fixture(t)
   await assert.rejects(build([]), /existing Blog/)
+  await assert.rejects(build([visibleImage]), /existing Blog/)
+  await assert.rejects(build([anchor], { read: async () => { throw new Error('decrypt failure') } }), /decrypt failure/)
   for (const invalid of [
     '---\npublished: true\n',
     source('已发布但缺少附件 ![[missing.png]]'),

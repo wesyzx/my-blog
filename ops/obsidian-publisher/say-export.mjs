@@ -8,7 +8,7 @@ import { MAX_SAY_IMAGE_BYTES, MAX_SAY_SNAPSHOT_BYTES, SAY_ID, parseSaySnapshot, 
 import { resolveAttachment, safeBlogPath } from './read-policy.mjs'
 
 const SAY_NOTE = /^Blog\/say\/[^/]+\.md$/
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/
+const FRONTMATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)?---(?:\r?\n|$)/
 const decoder = new TextDecoder('utf-8', { fatal: true })
 const sha = (value) => createHash('sha256').update(value).digest('hex')
 
@@ -54,23 +54,26 @@ export async function exportSay({ database, enumerate, checkRevision, read, stag
   if (before === undefined || before === null) throw new Error('LiveSync sequence is unavailable')
   const notes = new Map()
   const attachments = new Map()
-  let hasBlog = false
+  let existingBlogNote
   for await (const entry of enumerate()) {
     const filePath = safeBlogPath(entry.path)
     if (!filePath) continue
     if (SAY_NOTE.test(filePath)) {
       if (notes.has(filePath)) throw new Error('Duplicate say note path')
       notes.set(filePath, entry)
-      hasBlog = true
     } else if (!(entry.deleted || entry._deleted)) {
-      hasBlog = true
+      if (!existingBlogNote && filePath.endsWith('.md') && !filePath.startsWith('Blog/attachments/')) existingBlogNote = entry
       if (filePath.startsWith('Blog/attachments/')) {
         if (attachments.has(filePath)) throw new Error('Duplicate attachment path')
         attachments.set(filePath, entry)
       }
     }
   }
-  if (!hasBlog) throw new Error('No evidence of the existing Blog directory')
+  if (!notes.size) {
+    if (!existingBlogNote) throw new Error('No readable anchor in the existing Blog directory')
+    // Require evidence that the correct, decryptable vault was scanned before clearing all entries.
+    await read(existingBlogNote)
+  }
 
   const byPath = new Map()
   const media = new Set()
@@ -100,7 +103,7 @@ export async function exportSay({ database, enumerate, checkRevision, read, stag
       if (/^---\r?\n/.test(source)) throw new Error('A say note has unclosed frontmatter')
       continue
     }
-    const data = YAML.parse(match[1])
+    const data = YAML.parse(match[1] || '')
     if (data?.published !== true) continue
     const id = data.id === undefined || data.id === '' ? `note-${sha(filePath).slice(0, 32)}` : data.id
     if (typeof id !== 'string' || !SAY_ID.test(id)) throw new Error('Invalid say ID')

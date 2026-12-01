@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Obsidian loads plugins as CommonJS. */
 const {
+  MarkdownView,
   Modal,
   Notice,
   Plugin,
@@ -10,6 +11,7 @@ const {
 } = require('obsidian')
 const { CONTROL_PATH, CONTROL_TYPE, MANAGED_BY, R2_CLEANUP_GRACE_DAYS, mediaSummary, editableAlbumContent, controlContent } = require('./gallery-model')
 const { r2Sources } = require('../../lib/r2-media.mjs')
+const sayTemplate = require('./templates/说说模板.md')
 
 const GALLERY_API_ORIGIN = 'https://img.215320.xyz'
 const GALLERY_PUBLIC_ORIGIN = 'https://guanyan.me/gallery'
@@ -586,10 +588,18 @@ module.exports = class BlogCreatePlugin extends Plugin {
     this.addRibbonIcon('image-plus', '新建相册', () => {
       this.openCreate('gallery')
     })
+    this.addRibbonIcon('message-square-plus', '新建说说', () => {
+      void this.createSay()
+    })
     this.addRibbonIcon('images', '管理相册与视频', () => {
       this.openGalleryManager()
     })
 
+    this.addCommand({
+      id: 'new-say',
+      name: '新建说说',
+      callback: () => this.createSay(),
+    })
     this.addCommand({
       id: 'manage-gallery-albums',
       name: '管理相册与视频',
@@ -637,6 +647,29 @@ module.exports = class BlogCreatePlugin extends Plugin {
 
   openCreate(type) {
     new TitleModal(this.app, type, (title) => this.createNote(type, title)).open()
+  }
+
+  async createSay() {
+    try {
+      const bytes = crypto.getRandomValues(new Uint8Array(16))
+      const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+      const date = localDate()
+      for (const folder of ['Blog', 'Blog/say']) {
+        if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder)
+      }
+      const source = sayTemplate.replace(/^id: .*$/m, 'id: "' + id + '"')
+        .replace(/^date: .*$/m, 'date: "' + date + '"')
+      const file = await this.app.vault.create('Blog/say/' + date + '-' + id + '.md', source)
+      const leaf = this.app.workspace.getLeaf(false)
+      await leaf.openFile(file, { active: true, state: { mode: 'source' } })
+      if (leaf.view instanceof MarkdownView) {
+        const editor = leaf.view.editor
+        editor.setCursor(editor.lastLine(), 0)
+        editor.focus()
+      }
+    } catch {
+      new Notice('无法新建说说，请检查 Blog/say 文件夹。')
+    }
   }
 
   openGalleryManager() {

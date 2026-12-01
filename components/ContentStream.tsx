@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import ContentImage from '@/components/ContentImage'
 import GalleryMoment from '@/components/GalleryMoment'
+import ImageLightbox from '@/components/ImageLightbox'
 import PostCover from '@/components/PostCover'
+import { SayImage } from '@/components/SayBody'
 import { formatItemDate } from '@/lib/format'
 import type { SiteUpdate } from '@/lib/site-updates'
 
@@ -9,6 +11,7 @@ const LABELS: Record<SiteUpdate['kind'], string> = {
   post: '博文',
   gallery: '相册',
   food: '美食',
+  say: '说说',
 }
 
 type HeadingLevel = 'h2' | 'h3' | 'h4'
@@ -44,11 +47,15 @@ function StreamItem({ update, headingLevel, sizes }: { update: SiteUpdate; headi
         <span>{LABELS[update.kind]}</span>
       </span>
       <Heading className="item-title">
-        <Link href={update.href}>{update.title}</Link>
+        <Link href={update.href} prefetch={update.kind === 'say' ? false : undefined}>{update.title}</Link>
       </Heading>
       {update.detail && <p className="item-subtitle">{update.detail}</p>}
       {update.cover && (
-        <ContentImage src={update.cover} alt={update.title} fit={update.kind === 'food' ? 'cover' : 'contain'} sizes={sizes} />
+        update.kind === 'say' ? (
+          <ImageLightbox className="prose say-body">
+            <SayImage src={update.cover} alt={update.coverAlt || '说说配图'} />
+          </ImageLightbox>
+        ) : <ContentImage src={update.cover} alt={update.title} fit={update.kind === 'food' ? 'cover' : 'contain'} sizes={sizes} />
       )}
     </article>
   )

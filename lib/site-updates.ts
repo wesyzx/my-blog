@@ -3,13 +3,15 @@ import { getAllPosts } from '@/lib/posts'
 import { getAllFoodPosts } from '@/lib/food'
 import { getAllGalleryItems, type GalleryMeta } from '@/lib/gallery'
 import { isSectionVisible } from '@/lib/site-visibility'
+import { getSayData, sayExcerpt, sayImageUrl } from '@/lib/say'
 
 export interface SiteUpdate {
   id: string
-  kind: 'post' | 'gallery' | 'food'
+  kind: 'post' | 'gallery' | 'food' | 'say'
   title: string
   detail?: string
   cover?: string
+  coverAlt?: string
   date: string
   href: string
   album?: GalleryMeta
@@ -20,7 +22,7 @@ function dateValue(value: string) {
   return Number.isNaN(parsed) ? 0 : parsed
 }
 
-export function getAllSiteUpdates(): SiteUpdate[] {
+export function getAllSiteUpdates(say?: Awaited<ReturnType<typeof getSayData>>): SiteUpdate[] {
   const posts = getAllPosts()
   const gallery = getAllGalleryItems()
   const food = getAllFoodPosts()
@@ -52,5 +54,19 @@ export function getAllSiteUpdates(): SiteUpdate[] {
       date: place.date,
       href: `/food/${encodeURIComponent(place.slug)}`,
     })) : []),
+    ...(say?.entries.map((entry): SiteUpdate => {
+      const excerpt = sayExcerpt(entry)
+      const image = entry.parts.find((part) => 'image' in part)
+      return {
+        id: `say-${entry.id}`,
+        kind: 'say',
+        title: entry.title || excerpt || '看图片',
+        detail: entry.title ? excerpt : undefined,
+        cover: image && 'image' in image ? sayImageUrl(say.origin, image.image) : undefined,
+        coverAlt: image && 'alt' in image ? image.alt : undefined,
+        date: entry.date,
+        href: `/say/${entry.id}`,
+      }
+    }) ?? []),
   ].sort((a, b) => dateValue(b.date) - dateValue(a.date))
 }

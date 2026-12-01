@@ -1,5 +1,9 @@
 # Server publishing
 
+The same reader also has a separate `--say-only` mode for `Blog/say/*.md`.
+It runs under `obsidian-blog-say.timer` and publishes to Cloudflare at runtime.
+See the [say setup and verification guide](../../docs/say.md).
+
 The existing LiveSync database remains the source. The exporter uses the existing
 encryption key, so the server can decrypt the Vault. Only `Blog/posts/*.md`,
 `Blog/food/*.md`, and `Blog/gallery/*.md` with boolean `published: true` and their

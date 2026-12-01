@@ -80,14 +80,23 @@ test('native local video embeds resolve and export only the referenced video att
 
 async function fakePlugin() {
   const source = await fs.readFile(process.env.BLOG_CREATE_TEST_BUNDLE || new URL('../obsidian/blog-create/main.js', import.meta.url), 'utf8')
+  const sayTemplate = await fs.readFile(new URL('../obsidian/blog-create/templates/说说模板.md', import.meta.url), 'utf8')
   const modals = []
-  const context = { module: { exports: {} }, console, URL, window: {}, require: (id) => {
+  const commands = new Map()
+  const opened = []
+  const MarkdownView = class {}
+  const context = { module: { exports: {} }, console, URL, crypto, setInterval: () => 0, window: { setTimeout() {}, setInterval: () => 0 }, require: (id) => {
     if (id === 'obsidian') return { Modal: class {
       constructor(app) { this.app = app; modals.push(this) }
       open() {}
-    }, Plugin: class {}, parseYaml: YAML.parse, normalizePath: (value) => value }
+    }, Plugin: class {
+      addRibbonIcon() {}
+      addCommand(command) { commands.set(command.id, command) }
+      registerInterval() {}
+    }, MarkdownView, parseYaml: YAML.parse, normalizePath: (value) => value }
     if (id === './gallery-model' && !process.env.BLOG_CREATE_TEST_BUNDLE) return model
     if (id === '../../lib/r2-media.mjs') return { r2Sources }
+    if (id === './templates/说说模板.md') return sayTemplate
     throw new Error(`Obsidian cannot load external module ${id}`)
   } }
   vm.runInNewContext(source, context)
@@ -98,22 +107,40 @@ async function fakePlugin() {
     getAbstractFileByPath: (value) => files.get(value),
     getMarkdownFiles: () => [...files.values()].filter((file) => file.path.endsWith('.md')),
     read: async (file) => file.source,
+    createFolder: async (value) => files.set(value, { path: value, children: [] }),
     create: async (value, content) => {
       const file = { path: value, source: content }
       files.set(value, file)
-      files.get('Blog/gallery').children.push(file)
+      files.get(path.posix.dirname(value)).children.push(file)
       return file
     },
     process: async (file, update) => { file.source = update(file.source) },
   }
-  plugin.app = { vault }
+  plugin.app = { vault, workspace: { getLeaf: () => ({ openFile: async (file) => opened.push(file.path) }) } }
   plugin.loadData = async () => settings
   plugin.saveData = async (value) => { settings = value }
-  return { plugin, files, modals, settings: () => settings, remove: (file) => {
+  return { plugin, files, modals, commands, opened, settings: () => settings, remove: (file) => {
     files.delete(file.path)
     files.get('Blog/gallery').children = files.get('Blog/gallery').children.filter((item) => item !== file)
   } }
 }
+
+test('the Obsidian new-say command opens a unique unpublished draft on each invocation', async () => {
+  const { plugin, files, commands, opened } = await fakePlugin()
+  await plugin.onload()
+  const command = commands.get('new-say')
+  assert.equal(command.name, '新建说说')
+  await command.callback()
+  await command.callback()
+  assert.equal(opened.length, 2)
+  assert.notEqual(opened[0], opened[1])
+  for (const name of opened) {
+    const match = name.match(/^Blog\/say\/(\d{4}-\d{2}-\d{2})-([a-f0-9]{32})\.md$/)
+    assert.ok(match)
+    const [, frontmatter] = files.get(name).source.split('---')
+    assert.deepEqual(YAML.parse(frontmatter), { id: match[2], title: '', date: match[1], published: false })
+  }
+})
 
 test('Obsidian imports each album once, preserves local edits/deletions and refuses to recreate a lost registry', async () => {
   const f = await fakePlugin()

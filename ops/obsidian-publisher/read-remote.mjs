@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import YAML from 'yaml'
@@ -9,16 +10,20 @@ import { setGlobalLogFunction } from 'octagonal-wheels/common/logger'
 import { localAttachmentTargets, publishSection, readOnlyFetch, resolveAttachment, safeBlogPath } from './read-policy.mjs'
 import { GALLERY_CONTROL_FILE, parseGalleryControl } from '../../lib/gallery-control.mjs'
 import { r2Sources } from '../../lib/r2-media.mjs'
+import { exportSay } from './say-export.mjs'
+import { advanceSay } from './say-cycle.mjs'
 
 setGlobalLogFunction(() => {})
 const counters = { reads: 0, blocked: 0 }
 const configPath = process.env.LIVESYNC_READER_CONFIG
 const outputRoot = process.env.LIVESYNC_EXPORT_ROOT
+const sayDryRun = process.argv.includes('--say-dry-run')
+const sayOnly = sayDryRun || process.argv.includes('--say-only')
 const MAX_ATTACHMENT_SIZE = 50 * 1024 * 1024
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/
 
 async function main() {
-  if (!configPath || !outputRoot) throw new Error('Reader configuration and export directory are required')
+  if (!configPath || (!sayOnly && !outputRoot)) throw new Error('Reader configuration and export directory are required')
   const options = JSON.parse(await fs.readFile(configPath, 'utf8'))
   const databaseUrl = `${options.url.replace(/\/+$/, '')}/${encodeURIComponent(options.database)}`
   const connection = new DirectFileManipulator(options, {
@@ -28,11 +33,36 @@ async function main() {
   try {
     await connection.ready.promise
     const database = connection.liveSyncLocalDB.localDatabase
+    const enumerate = () => connection.enumerateAllNormalDocs({ metaOnly: true })
+    const checkRevision = async (meta) => {
+      if (meta._conflicts?.length) throw new Error('An article or attachment has unresolved revisions')
+      const raw = await database.get(meta._id, { conflicts: true })
+      if (raw._rev !== meta._rev || raw._conflicts?.length) throw new Error('Source changed or has unresolved conflicts; retry later')
+    }
+    const read = async (meta) => {
+      await checkRevision(meta)
+      const entry = await connection.getByMeta(meta)
+      const content = readContent(entry)
+      const buffer = typeof content === 'string' ? Buffer.from(content, 'utf8') : Buffer.from(content)
+      if (Number.isFinite(meta.size) && buffer.length !== meta.size) throw new Error('File size differs from synchronized metadata')
+      return buffer
+    }
+    if (sayOnly) {
+      staging = await fs.mkdtemp(path.join(process.env.RUNTIME_DIRECTORY || os.tmpdir(), 'say-'))
+      const snapshot = await exportSay({ database, enumerate, checkRevision, read, staging, counters })
+      const phase = sayDryRun ? 'dry_run' : await advanceSay(snapshot, staging, {
+        url: process.env.SAY_PUBLISH_URL,
+        token: process.env.SAY_PUBLISH_TOKEN,
+        stateDir: process.env.STATE_DIRECTORY,
+      })
+      console.log(JSON.stringify({ phase, count: snapshot.entries.length, revision: snapshot.revision, counters }))
+      return
+    }
     const before = (await database.info()).update_seq
     const metadata = new Map()
     let scanned = 0
     const blogPaths = []
-    for await (const entry of connection.enumerateAllNormalDocs({ metaOnly: true })) {
+    for await (const entry of enumerate()) {
       scanned += 1
       if (entry.deleted || entry._deleted) continue
       if (/^blog\//i.test(entry.path || '')) blogPaths.push(entry.path)
@@ -61,16 +91,6 @@ async function main() {
     const files = []
     const attachments = new Set()
     const markdownCache = new Map()
-    const read = async (meta) => {
-      if (meta._conflicts?.length) throw new Error('An article or attachment has unresolved revisions')
-      const raw = await database.get(meta._id, { conflicts: true })
-      if (raw._rev !== meta._rev || raw._conflicts?.length) throw new Error('Source changed or has unresolved conflicts; retry later')
-      const entry = await connection.getByMeta(meta)
-      const content = readContent(entry)
-      const buffer = typeof content === 'string' ? Buffer.from(content, 'utf8') : Buffer.from(content)
-      if (Number.isFinite(meta.size) && buffer.length !== meta.size) throw new Error('File size differs from synchronized metadata')
-      return buffer
-    }
     const readMarkdown = async (filePath, meta) => {
       if (!markdownCache.has(filePath)) markdownCache.set(filePath, await read(meta))
       return markdownCache.get(filePath)
@@ -169,12 +189,16 @@ async function main() {
 }
 
 main().then(() => process.exit(0)).catch(async (error) => {
+  if (sayOnly && !sayDryRun && process.env.STATE_DIRECTORY) {
+    await fs.rm(path.join(process.env.STATE_DIRECTORY, 'candidate.json'), { force: true }).catch(() => {})
+  }
   if (process.env.LIVESYNC_READER_DIAGNOSTIC_FILE) {
     await fs.writeFile(process.env.LIVESYNC_READER_DIAGNOSTIC_FILE,
       JSON.stringify({ name: error.name, message: error.message, stack: error.stack, counters }),
       { mode: 0o600 })
   }
   // Library exceptions can contain credentials or note data. Keep details off shared logs.
-  console.error('LiveSync export failed; previous published snapshot preserved.')
+  console.error(sayOnly ? 'Say cycle failed; verify the source or Cloudflare connection.' :
+    'LiveSync export failed; previous published snapshot preserved.')
   process.exit(1)
 })

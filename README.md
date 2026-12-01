@@ -7,6 +7,7 @@
 - `app/`、`components/`、`lib/`：Next.js 主站，部署于 EdgeOne。
 - `scripts/bundle-data.mjs`：生成内容快照；博文与美食来自 Obsidian，相册合并 Obsidian 和 iPhone 发布到 R2 的相册。`content/about.md` 管理关于页。
 - `cloudflare/workouts/`：运动数据 Worker、D1 迁移与测试，是运动页面的数据服务。
+- `cloudflare/say/`：Obsidian 说说公开快照与图片的 Worker。
 - `cloudflare/images/`：Blog 图片 WebP 转换，以及需要 bearer token 的相册上传/发布接口。
 - `cloudflare/gallery/`：从 iPhone 照片相簿发布博客相册的快捷指令生成器。
 - `cloudflare/workouts/shortcuts/`：三个正式运动快捷指令及生成器，日常使用见该目录的 README。
@@ -42,6 +43,7 @@ npm run build
 仅验证现有内容快照的生产构建时，使用 `npm run build --ignore-scripts` 跳过内容同步。
 
 运动服务部署、接口与导入说明见 `cloudflare/workouts/README.md`；图片放大交互见 `docs/lightbox.md`。
+说说的手机快捷创建、ECS / Cloudflare / EdgeOne 配置与验收见 [说说说明](docs/say.md)。
 
 ## 书影音（NeoDB）
 

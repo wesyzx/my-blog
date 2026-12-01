@@ -71,6 +71,7 @@ export default function Header() {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={item.href === '/say' ? false : undefined}
                 className={isActive(item.href) ? 'active' : ''}
                 aria-current={isActive(item.href) ? 'page' : undefined}
               >
@@ -95,6 +96,7 @@ export default function Header() {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={item.href === '/say' ? false : undefined}
                 onClick={() => setMenuOpen(false)}
                 className={isActive(item.href) ? 'active' : ''}
                 aria-current={isActive(item.href) ? 'page' : undefined}

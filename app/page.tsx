@@ -2,7 +2,10 @@ import ArchiveHeatmap from '@/components/ArchiveHeatmap'
 import ContentStream from '@/components/ContentStream'
 import OrbitHero from '@/components/OrbitHero'
 import { createPageMetadata } from '@/lib/metadata'
+import { getSayData } from '@/lib/say'
 import { getAllSiteUpdates } from '@/lib/site-updates'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata = createPageMetadata({
   title: '轨道之外',
@@ -10,8 +13,8 @@ export const metadata = createPageMetadata({
   path: '/',
 })
 
-export default function Home() {
-  const updates = getAllSiteUpdates()
+export default async function Home() {
+  const updates = getAllSiteUpdates(await getSayData())
   const latest = updates.slice(0, 16)
 
   return (

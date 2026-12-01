@@ -6,6 +6,7 @@ const KIND_LABELS: Record<SiteUpdate['kind'], string> = {
   post: '博文',
   gallery: '相册',
   food: '美食',
+  say: '说说',
 }
 
 function dateKey(value: string) {

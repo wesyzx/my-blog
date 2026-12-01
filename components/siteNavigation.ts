@@ -11,6 +11,7 @@ interface SiteNavItem {
 const ALL_SITE_NAV_ITEMS: SiteNavItem[] = [
   { label: '首页', href: '/', icon: 'orbit' },
   { label: '博文', href: '/posts', icon: 'post' },
+  { label: '说说', href: '/say', icon: 'message' },
   { label: '相册', href: '/gallery', icon: 'gallery' },
   { label: '美食', href: '/food', icon: 'food' },
   { label: '运动', href: '/workouts', icon: 'activity' },

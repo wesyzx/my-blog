@@ -30,6 +30,7 @@ export default function SiteSidebar() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={item.href === '/say' ? false : undefined}
                   className={active ? 'active' : ''}
                   aria-current={active ? 'page' : undefined}
                 >

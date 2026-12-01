@@ -39,7 +39,7 @@ export default function ShelfView({ items }: ShelfViewProps) {
   const closeDetail = useCallback(() => setActiveItem(null), [])
 
   return (
-    <div className={`page-shell ${styles.page}${filter === 'music' ? ` ${styles.albumPage}` : ''} animate-fade-up`}>
+    <div className={`page-shell ${styles.page} animate-fade-up`}>
       <PageHeader
         title="书影音"
         className="shelf-page-header"
@@ -64,11 +64,13 @@ export default function ShelfView({ items }: ShelfViewProps) {
 
       <p className={styles.meta}>{summary}</p>
 
-      {filter === 'book' ? (
-        <ShelfStage items={filtered} onOpen={setActiveItem} />
-      ) : (
-        <ShelfMedia key={filter} kind={filter} label={active.label} items={filtered} onOpen={setActiveItem} />
-      )}
+      <div className={styles.display}>
+        {filter === 'book' ? (
+          <ShelfStage items={filtered} onOpen={setActiveItem} />
+        ) : (
+          <ShelfMedia key={filter} kind={filter} label={active.label} items={filtered} onOpen={setActiveItem} />
+        )}
+      </div>
 
       <ShelfDetail item={activeItem} onClose={closeDetail} />
     </div>

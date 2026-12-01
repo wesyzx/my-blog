@@ -3,6 +3,7 @@
   display: flex;
   flex-direction: column;
   min-height: clamp(420px, calc(100dvh - 260px), 1000px);
+  container-type: inline-size;
 }
 
 .meta {
@@ -17,14 +18,23 @@
   white-space: nowrap;
 }
 
-.mediaStage {
+.display {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  /* Accommodate the book cover at the extremes of its 3D motion. */
+  height: max(360px, calc(var(--poster-width) * 2.5));
+  container-type: size;
+}
+
+.mediaStage,
+.stageCard {
   position: relative;
   display: flex;
   min-width: 0;
+  min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
-  justify-content: center;
-  container-type: inline-size;
 }
 
 .mediaNavigation {
@@ -87,9 +97,11 @@
 
 .mediaTrack {
   display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
   align-items: flex-start;
   gap: clamp(14px, 3.5cqw, 32px);
-  padding: clamp(28px, 5dvh, 54px) calc((100% - var(--card-width)) / 2);
+  padding: calc((100cqh - var(--cover-height)) / 2) calc((100% - var(--card-width)) / 2) 28px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
@@ -98,12 +110,12 @@
 
 .mediaPosters .mediaTrack {
   --card-width: var(--poster-width);
-  --cover-aspect: 2 / 3;
+  --cover-height: calc(var(--card-width) * 1.5);
 }
 
 .mediaAlbums .mediaTrack {
   --card-width: min(56cqw, 246px, 58dvh);
-  --cover-aspect: 1;
+  --cover-height: var(--card-width);
 }
 
 .mediaTrack::-webkit-scrollbar {
@@ -144,7 +156,7 @@
 .mediaCover {
   position: relative;
   display: block;
-  aspect-ratio: var(--cover-aspect);
+  height: var(--cover-height);
   margin-bottom: 8px;
   border-radius: inherit;
 }
@@ -216,12 +228,8 @@
 }
 
 .stageCard {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  justify-content: center;
-  container-type: inline-size;
+  /* Offset the 3D origin by the projected idle lift to center the book cover. */
+  --book-origin-y: calc(50% + var(--poster-width) * 0.0375);
   overflow: hidden;
   background: radial-gradient(68% 58% at 50% 54%, var(--color-bg-surface), transparent 76%);
 }
@@ -229,9 +237,7 @@
 .viewport {
   position: relative;
   flex: 1 1 auto;
-  height: 100%;
-  /* Leave room above the cover when the pointer lifts the book. */
-  min-height: max(360px, calc(var(--poster-width) * 2.7));
+  min-height: 0;
   overflow: hidden;
   cursor: grab;
   outline: none;
@@ -255,7 +261,7 @@
   position: absolute;
   z-index: 2;
   left: 50%;
-  top: calc(48% + var(--h, 260px) * .5);
+  top: calc(var(--book-origin-y) + var(--h, 260px) * .5);
   width: min(86%, 720px);
   height: 1px;
   transform: translateX(-50%);
@@ -266,7 +272,7 @@
 .stage {
   position: absolute;
   left: 50%;
-  top: 48%;
+  top: var(--book-origin-y);
   width: var(--poster-width);
   height: 0;
   opacity: 0;
@@ -281,7 +287,7 @@
 .floor {
   position: absolute;
   left: 50%;
-  top: calc(48% + var(--h, 260px) * .5);
+  top: calc(var(--book-origin-y) + var(--h, 260px) * .5);
   width: min(78%, 660px);
   height: calc(var(--h, 260px) * .12);
   transform: translate(-50%, 50%);
@@ -606,7 +612,7 @@
 
 .empty {
   display: grid;
-  min-height: 260px;
+  flex: 1 1 auto;
   place-items: center;
   color: var(--color-text-hint);
   font-size: 14px;
@@ -617,13 +623,8 @@
     min-height: clamp(360px, calc(100dvh - 180px), 820px);
   }
 
-  .page.albumPage {
-    min-height: 0;
-  }
-
   .mediaAlbums .mediaTrack {
     --card-width: min(68cqw, 280px, 58dvh);
-    padding-block: 28px 36px;
   }
 
   .detail {

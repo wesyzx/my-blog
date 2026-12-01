@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ShelfItem, ShelfKind } from '@/lib/shelf'
 import PageHeader from '../PageHeader'
 import ShelfDetail from './ShelfDetail'
@@ -24,6 +24,35 @@ const KINDS: Array<{ value: ShelfKind; label: string; unit: string }> = [
 export default function ShelfView({ items }: ShelfViewProps) {
   const [filter, setFilter] = useState<Filter>('book')
   const [activeItem, setActiveItem] = useState<ShelfItem | null>(null)
+  const headingRef = useRef<HTMLDivElement>(null)
+  const displayRef = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const heading = headingRef.current
+    const display = displayRef.current
+    if (!heading || !display) return
+
+    const measure = () => {
+      // Measure in document coordinates without the page's entrance transform.
+      let top = 0
+      for (let element: HTMLElement | null = display; element; element = element.offsetParent as HTMLElement | null) {
+        top += element.offsetTop
+      }
+      display.style.setProperty('--display-top', `${top}px`)
+    }
+
+    measure()
+    window.addEventListener('resize', measure)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(heading)
+    const frame = display.closest('.site-frame')
+    if (frame) observer?.observe(frame)
+
+    return () => {
+      window.removeEventListener('resize', measure)
+      observer?.disconnect()
+    }
+  }, [])
 
   const filtered = useMemo(() => items.filter((item) => item.kind === filter), [filter, items])
 
@@ -39,32 +68,33 @@ export default function ShelfView({ items }: ShelfViewProps) {
   const closeDetail = useCallback(() => setActiveItem(null), [])
 
   return (
-    <div className={`page-shell ${styles.page} animate-fade-up`}>
-      <PageHeader
-        title="书影音"
-        className="shelf-page-header"
-        actions={(
-          <nav className="category-filter" aria-label="筛选书影音">
-            <div className="category-links">
-              {KINDS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={filter === option.value ? 'active' : ''}
-                  onClick={() => setFilter(option.value)}
-                  aria-pressed={filter === option.value}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </nav>
-        )}
-      />
+    <div className="page-shell animate-fade-up">
+      <div ref={headingRef} className={styles.heading}>
+        <PageHeader
+          title="书影音"
+          className="shelf-page-header"
+          actions={(
+            <nav className="category-filter" aria-label="筛选书影音">
+              <div className="category-links">
+                {KINDS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={filter === option.value ? 'active' : ''}
+                    onClick={() => setFilter(option.value)}
+                    aria-pressed={filter === option.value}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </nav>
+          )}
+        />
+        <p className={styles.meta}>{summary}</p>
+      </div>
 
-      <p className={styles.meta}>{summary}</p>
-
-      <div className={styles.display}>
+      <div ref={displayRef} className={styles.display}>
         {filter === 'book' ? (
           <ShelfStage items={filtered} onOpen={setActiveItem} />
         ) : (

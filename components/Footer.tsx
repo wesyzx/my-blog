@@ -1,10 +1,6 @@
 import Link from 'next/link'
 import RunningTime from './RunningTime'
 import VisitorStats from './VisitorStats'
-import { getAllPosts } from '@/lib/posts'
-import { getAllFoodPosts } from '@/lib/food'
-import { getAllGalleryItems } from '@/lib/gallery'
-import { isSectionVisible } from '@/lib/site-visibility'
 
 type BrandIconProps = {
   brand: 'next' | 'edgeone' | 'cloudflare'
@@ -39,14 +35,6 @@ function BrandIcon({ brand }: BrandIconProps) {
 }
 
 export default function Footer() {
-  const food = getAllFoodPosts()
-  const pageKeys = [
-    ...['/', '/posts', '/about', '/archive', '/food', '/gallery', '/workouts', '/shelf', '/message'].filter((path) => isSectionVisible(path)),
-    ...getAllPosts().map((post) => `/posts/${encodeURIComponent(post.slug)}`),
-    ...(isSectionVisible('/food') ? food.map((post) => `/food/${encodeURIComponent(post.slug)}`) : []),
-    ...getAllGalleryItems().map((album) => `/gallery/${encodeURIComponent(album.slug)}`),
-  ]
-
   return (
     <footer className="site-footer">
       <div className="site-footer-inner">
@@ -70,7 +58,7 @@ export default function Footer() {
         <div className="footer-stats" aria-label="站点运行状态">
           <RunningTime />
           <span aria-hidden="true">·</span>
-          <VisitorStats pageKeys={pageKeys} />
+          <VisitorStats />
         </div>
         <div className="footer-copyright">
           <Link href="/">© 2016–{new Date().getFullYear()} 轨道之外</Link>

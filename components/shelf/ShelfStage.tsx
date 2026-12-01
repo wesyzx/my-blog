@@ -34,14 +34,13 @@ function centerIndex(length: number) {
   return Math.max(0, Math.floor((length - 1) / 2))
 }
 
-const HEIGHT_SCALE = [1, 0.945, 1.025, 0.975, 1.01, 0.925, 1.035, 0.96]
-
-function bookHeight(height: number, index: number) {
-  return Math.round(height * HEIGHT_SCALE[index % HEIGHT_SCALE.length])
-}
+const COVER_ASPECT = 2 / 3
+const PERSPECTIVE = 2200
+const COVER_POP_DEPTH = 0.2
 
 export default function ShelfStage({ items, onOpen }: ShelfStageProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const tapeRefs = useRef<Array<HTMLDivElement | null>>([])
   const spineRefs = useRef<Array<HTMLDivElement | null>>([])
   const coverRefs = useRef<Array<HTMLDivElement | null>>([])
@@ -69,21 +68,20 @@ export default function ShelfStage({ items, onOpen }: ShelfStageProps) {
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current
-    if (!viewport) return
+    const stage = stageRef.current
+    if (!viewport || !stage) return
 
     const measure = () => {
       const width = viewport.clientWidth
-      const boxHeight = viewport.clientHeight
-      if (!width) return
-      const mobile = width < 640
-      const widthCap = width * (mobile ? 0.58 : 0.62)
-      const heightCap = boxHeight > 0 ? boxHeight * 0.68 : Number.POSITIVE_INFINITY
-      const height = Math.round(
-        Math.max(mobile ? 170 : 220, Math.min(widthCap, heightCap, mobile ? 340 : 470)),
-      )
-      const spine = Math.round(height * (mobile ? 0.13 : 0.14))
-      const depth = Math.round(height * 0.66)
-      const gap = Math.round(height * 0.028)
+      const posterWidth = stage.getBoundingClientRect().width
+      if (!width || !posterWidth) return
+      const spineRatio = width < 640 ? 0.13 : 0.14
+      const posterHeight = posterWidth / COVER_ASPECT
+      // A front-facing cover sits ahead of the stage and appears larger under perspective.
+      const height = posterHeight / (1 + posterHeight * (COVER_POP_DEPTH + spineRatio / 2) / PERSPECTIVE)
+      const spine = height * spineRatio
+      const depth = height * COVER_ASPECT
+      const gap = height * 0.028
       setSize((current) => (
         current.height === height && current.spine === spine && current.depth === depth && current.gap === gap
           ? current
@@ -95,6 +93,7 @@ export default function ShelfStage({ items, onOpen }: ShelfStageProps) {
     window.addEventListener('resize', measure)
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     observer?.observe(viewport)
+    observer?.observe(stage)
     return () => {
       window.removeEventListener('resize', measure)
       observer?.disconnect()
@@ -170,7 +169,6 @@ export default function ShelfStage({ items, onOpen }: ShelfStageProps) {
         const coverNode = coverRefs.current[index]
         if (!tape || !spineNode || !coverNode) continue
 
-        const bh = bookHeight(height, index)
         const offset = index - position
         const distance = Math.abs(offset)
         const raw = Math.max(0, 1 - distance)
@@ -180,10 +178,10 @@ export default function ShelfStage({ items, onOpen }: ShelfStageProps) {
           : 0.5 * Math.sign(offset)
         const x = offset * (spine + gap) + (depth - spine + 1.6 * gap) * arc
         const yaw = -90 * smooth + tiltY * smooth
-        const y = -0.025 * smooth * height - 0.045 * tiltX * height + (height - bh) / 2
-        const z = 0.2 * smooth * height
+        const y = -0.025 * smooth * height - 0.045 * tiltX * height
+        const z = COVER_POP_DEPTH * smooth * height
 
-        tape.style.transform = `perspective(2200px) translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, ${z.toFixed(2)}px) rotateZ(${(-4.5 * smooth).toFixed(2)}deg) rotateX(${(tiltX * smooth).toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg)`
+        tape.style.transform = `perspective(${PERSPECTIVE}px) translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, ${z.toFixed(2)}px) rotateZ(${(-4.5 * smooth).toFixed(2)}deg) rotateX(${(tiltX * smooth).toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg)`
         tape.style.zIndex = String(Math.round(100 - 4 * distance))
         spineNode.style.visibility = Math.abs(yaw) > 88 ? 'hidden' : ''
         coverNode.style.visibility = Math.abs(yaw + 90) > 88 ? 'hidden' : ''
@@ -400,7 +398,10 @@ export default function ShelfStage({ items, onOpen }: ShelfStageProps) {
   }
 
   return (
-    <div className={styles.stageCard} style={{ '--shelf-h': `${size.height}px` } as CSSProperties}>
+    <div
+      className={styles.stageCard}
+      style={{ '--h': `${size.height}px`, '--ws': `${size.spine}px`, '--dd': `${size.depth}px` } as CSSProperties}
+    >
       <div
         ref={viewportRef}
         className={styles.viewport}
@@ -416,7 +417,7 @@ export default function ShelfStage({ items, onOpen }: ShelfStageProps) {
         onKeyDown={handleKeyDown}
       >
         <div className={styles.floor} aria-hidden="true" />
-        <div className={`${styles.stage}${ready ? ` ${styles.stageReady}` : ''}`}>
+        <div ref={stageRef} className={`${styles.stage}${ready ? ` ${styles.stageReady}` : ''}`}>
           {items.map((item, index) => (
             <div
               key={item.id}
@@ -443,11 +444,6 @@ export default function ShelfStage({ items, onOpen }: ShelfStageProps) {
               <div
                 ref={(node) => { spineRefs.current[index] = node }}
                 className={`${styles.face} ${styles.spine}`}
-                style={{
-                  '--ws': `${size.spine}px`,
-                  '--dd': `${Math.round(size.depth * (item.aspect / (2 / 3)))}px`,
-                  '--h': `${bookHeight(size.height, index)}px`,
-                } as CSSProperties}
                 onPointerEnter={(event) => {
                   if (event.pointerType === 'mouse') handleHover(index)
                 }}
@@ -460,12 +456,7 @@ export default function ShelfStage({ items, onOpen }: ShelfStageProps) {
               <div
                 ref={(node) => { coverRefs.current[index] = node }}
                 className={`${styles.face} ${styles.cover}`}
-                style={{
-                  '--ws': `${size.spine}px`,
-                  '--dd': `${Math.round(size.depth * (item.aspect / (2 / 3)))}px`,
-                  '--h': `${bookHeight(size.height, index)}px`,
-                  backgroundImage: `url("${item.cover}")`,
-                } as CSSProperties}
+                style={{ backgroundImage: `url("${item.cover}")` }}
                 onPointerEnter={(event) => {
                   if (event.pointerType === 'mouse') handleHover(index)
                 }}

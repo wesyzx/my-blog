@@ -1,4 +1,5 @@
 .page {
+  --poster-width: min(68cqw, 310px, 49dvh);
   display: flex;
   flex-direction: column;
   min-height: clamp(420px, calc(100dvh - 260px), 1000px);
@@ -96,7 +97,7 @@
 }
 
 .mediaPosters .mediaTrack {
-  --card-width: min(68cqw, 310px, 49dvh);
+  --card-width: var(--poster-width);
   --cover-aspect: 2 / 3;
 }
 
@@ -220,7 +221,7 @@
   flex: 1 1 auto;
   flex-direction: column;
   justify-content: center;
-  min-height: 360px;
+  container-type: inline-size;
   overflow: hidden;
   background: radial-gradient(68% 58% at 50% 54%, var(--color-bg-surface), transparent 76%);
 }
@@ -229,7 +230,8 @@
   position: relative;
   flex: 1 1 auto;
   height: 100%;
-  min-height: 0;
+  /* Leave room above the cover when the pointer lifts the book. */
+  min-height: max(360px, calc(var(--poster-width) * 2.7));
   overflow: hidden;
   cursor: grab;
   outline: none;
@@ -253,7 +255,7 @@
   position: absolute;
   z-index: 2;
   left: 50%;
-  top: calc(48% + var(--shelf-h, 260px) * .5);
+  top: calc(48% + var(--h, 260px) * .5);
   width: min(86%, 720px);
   height: 1px;
   transform: translateX(-50%);
@@ -265,7 +267,7 @@
   position: absolute;
   left: 50%;
   top: 48%;
-  width: 0;
+  width: var(--poster-width);
   height: 0;
   opacity: 0;
   isolation: isolate;
@@ -279,9 +281,9 @@
 .floor {
   position: absolute;
   left: 50%;
-  top: calc(48% + var(--shelf-h, 260px) * .5);
+  top: calc(48% + var(--h, 260px) * .5);
   width: min(78%, 660px);
-  height: calc(var(--shelf-h, 260px) * .12);
+  height: calc(var(--h, 260px) * .12);
   transform: translate(-50%, 50%);
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(20, 16, 10, .3), rgba(20, 16, 10, .09) 48%, transparent 76%);

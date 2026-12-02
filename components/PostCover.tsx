@@ -11,6 +11,7 @@ export default function PostCover({
   href,
   label,
   headingLevel = 'h2',
+  showCopy = true,
   sizes = '(max-width: 720px) calc(100vw - 32px), 680px',
 }: {
   src: string
@@ -19,6 +20,7 @@ export default function PostCover({
   href: string
   label?: string
   headingLevel?: 'h2' | 'h3' | 'h4'
+  showCopy?: boolean
   sizes?: string
 }) {
   const Heading = headingLevel
@@ -41,13 +43,15 @@ export default function PostCover({
           <path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" />
         </svg>
       </button>
-      <div className="post-cover-copy">
-        <div className="post-cover-meta">
-          <time dateTime={date}>{formatItemDate(date)}</time>
-          {label && <span>{label}</span>}
+      {showCopy && (
+        <div className="post-cover-copy">
+          <div className="post-cover-meta">
+            <time dateTime={date}>{formatItemDate(date)}</time>
+            {label && <span>{label}</span>}
+          </div>
+          <Heading className="post-cover-title"><Link href={href}>{title}</Link></Heading>
         </div>
-        <Heading className="post-cover-title"><Link href={href}>{title}</Link></Heading>
-      </div>
+      )}
     </ImageLightbox>
   )
 }

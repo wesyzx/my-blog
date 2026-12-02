@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import GalleryMosaic from './GalleryMosaic'
 import type { GalleryMedia, GalleryMeta } from '@/lib/gallery'
 import { formatItemDate } from '@/lib/format'
@@ -14,16 +15,22 @@ function previewMedia(album: GalleryMeta): GalleryMedia[] {
  * Ueno 的 Moments 不是相册“卡片”，而是一段段由日期、标题和照片墙组成的记录。
  * 这里保留相册详情页入口，同时让照片在列表页就成为内容本身。
  */
-export default function GalleryMoment({ album, headingLevel = 'h2' }: { album: GalleryMeta; headingLevel?: 'h2' | 'h3' | 'h4' }) {
+export default function GalleryMoment({ album, headingLevel = 'h2', dateHeader }: {
+  album: GalleryMeta
+  headingLevel?: 'h2' | 'h3' | 'h4'
+  dateHeader?: ReactNode
+}) {
   const images = previewMedia(album)
   const href = `/gallery/${encodeURIComponent(album.slug)}`
   const Heading = headingLevel
 
   return (
     <article className="moment-item">
-      <span className="stream-meta">
-        <time className="item-time" dateTime={album.date}>{formatItemDate(album.date)}</time>
-      </span>
+      {dateHeader ?? (
+        <span className="stream-meta">
+          <time className="item-time" dateTime={album.date}>{formatItemDate(album.date)}</time>
+        </span>
+      )}
       <Heading className="moment-title"><Link href={href}>{album.title}</Link></Heading>
       {album.excerpt && <p className="moment-excerpt">{album.excerpt}</p>}
 

@@ -1,3 +1,4 @@
+import { itemDateKey } from '@/lib/format'
 import type { SiteUpdate } from '@/lib/site-updates'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -7,14 +8,6 @@ const KIND_LABELS: Record<SiteUpdate['kind'], string> = {
   gallery: '相册',
   food: '美食',
   say: '说说',
-}
-
-function dateKey(value: string) {
-  const isoDate = value.match(/^(\d{4}-\d{2}-\d{2})/)
-  if (isoDate) return isoDate[1]
-
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10)
 }
 
 function formatDate(date: Date) {
@@ -44,7 +37,7 @@ export default function ArchiveHeatmap({ updates, variant = 'archive' }: { updat
   let visibleUpdateCount = 0
   const counts = new Map<string, { count: number; kinds: Set<SiteUpdate['kind']> }>()
   for (const update of updates) {
-    const key = dateKey(update.date)
+    const key = itemDateKey(update.date)
     if (!key || key < visibleStart || key > visibleEnd) continue
     const current = counts.get(key) ?? { count: 0, kinds: new Set<SiteUpdate['kind']>() }
     current.count += 1

@@ -551,6 +551,15 @@ button { font: inherit; }
 .home-stream .item-subtitle,
 .post-item .item-subtitle { margin-top: 10px; font-size: 16px; line-height: 1.65; }
 .home-stream .moment-excerpt { margin: 10px 0 0; font-size: 16px; line-height: 1.65; }
+.home-stream--recent .item-time + .say-preview { margin-top: 8px; }
+.home-stream--recent .post-cover { margin-top: 18px; }
+.home-stream--recent .post-cover-media::after { background: none; }
+.home-stream--recent .stream-post .item-subtitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 
 .stream-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .stream-meta > span { flex-shrink: 0; color: var(--color-text-muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; }

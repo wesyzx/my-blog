@@ -1,6 +1,7 @@
 import ArchiveHeatmap from '@/components/ArchiveHeatmap'
 import ContentStream from '@/components/ContentStream'
 import OrbitHero from '@/components/OrbitHero'
+import { itemDateKey } from '@/lib/format'
 import { createPageMetadata } from '@/lib/metadata'
 import { getSayData } from '@/lib/say'
 import { getAllSiteUpdates } from '@/lib/site-updates'
@@ -15,6 +16,8 @@ export const metadata = createPageMetadata({
 
 export default async function Home() {
   const updates = getAllSiteUpdates(await getSayData())
+    .filter(({ kind }) => kind === 'post' || kind === 'say' || kind === 'gallery')
+    .sort((left, right) => itemDateKey(right.date).localeCompare(itemDateKey(left.date)))
   const latest = updates.slice(0, 16)
 
   return (
@@ -24,7 +27,7 @@ export default async function Home() {
         <ArchiveHeatmap updates={updates} variant="home" />
       </div>
       {latest.length > 0 ? (
-        <ContentStream updates={latest} />
+        <ContentStream updates={latest} variant="home" />
       ) : (
         <div className="empty-state">新的记录正在路上。</div>
       )}

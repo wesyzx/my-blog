@@ -1,10 +1,9 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import Icon from '@/components/Icon'
 import SayBody from '@/components/SayBody'
 import { formatSayDate, SAY_COMMENTS_ANCHOR, sayHref, sayLabel } from '@/lib/say'
 import type { SayEntry } from '@/lib/say-contract.mjs'
-import { AUTHOR_AVATAR, AUTHOR_NAME } from '@/lib/site-branding'
+import { AUTHOR_NAME } from '@/lib/site-branding'
 
 export default function SayItem({ entry, origin, detail = false }: {
   entry: SayEntry
@@ -18,7 +17,6 @@ export default function SayItem({ entry, origin, detail = false }: {
 
   return (
     <article className="say-item">
-      <Image className="say-avatar" src={AUTHOR_AVATAR} alt="" width={40} height={40} unoptimized />
       <header className="say-author">
         <span className="say-author-name">{AUTHOR_NAME}</span>
         <div className="say-date">

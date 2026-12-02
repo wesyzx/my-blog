@@ -556,9 +556,6 @@ button { font: inherit; }
 
 .stream-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .stream-meta > span { flex-shrink: 0; color: var(--color-text-muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; }
-.say-item { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; column-gap: 12px; }
-.say-item > :not(.say-avatar) { grid-column: 2; }
-.say-avatar { grid-column: 1; grid-row: 1; aspect-ratio: 1; border-radius: 50%; object-fit: cover; }
 .say-author { display: grid; justify-items: start; row-gap: 2px; line-height: 1.35; }
 .say-author-name { color: var(--color-text-primary); font-size: .9375rem; font-weight: 600; }
 .say-date { display: flex; align-items: center; min-height: 24px; color: var(--color-text-muted); font-size: .8125rem; }

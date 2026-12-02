@@ -3,10 +3,11 @@ import Link from 'next/link'
 import { MDXRemote } from 'next-mdx-remote/rsc'
 import { getAboutContent } from '@/lib/about'
 import { createPageMetadata } from '@/lib/metadata'
+import { AUTHOR_AVATAR, AUTHOR_NAME } from '@/lib/site-branding'
 import Icon from '@/components/Icon'
 import PageHeader from '@/components/PageHeader'
 
-export const metadata = createPageMetadata({ title: '关于', description: '关于轨道之外和 Can Chou。', path: '/about' })
+export const metadata = createPageMetadata({ title: '关于', description: `关于轨道之外和 ${AUTHOR_NAME}。`, path: '/about' })
 
 export default function AboutPage() {
   return (
@@ -14,10 +15,10 @@ export default function AboutPage() {
       <PageHeader title="关于" />
       <section className="about-profile">
         <div className="about-avatar-wrap">
-          <Image src="/author-avatar.jpg" alt="Can Chou" width={84} height={84} fetchPriority="high" />
+          <Image src={AUTHOR_AVATAR} alt={AUTHOR_NAME} width={84} height={84} fetchPriority="high" />
         </div>
         <div className="about-author-info">
-          <h2>Can Chou</h2>
+          <h2>{AUTHOR_NAME}</h2>
           <p className="about-handle">@wesyzx</p>
           <div className="social-links">
             <Link href="mailto:hello@guanyan.me" aria-label="发送邮件"><Icon name="mail" /></Link>

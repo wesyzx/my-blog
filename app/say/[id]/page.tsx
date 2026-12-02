@@ -1,9 +1,9 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import ArtalkComments from '@/components/ArtalkComments'
-import SayBody from '@/components/SayBody'
+import SayItem from '@/components/SayItem'
 import { createPageMetadata } from '@/lib/metadata'
-import { formatSayDate, getSayData, SAY_COMMENTS_ANCHOR, sayExcerpt, sayHref, sayImageUrl, sayLabel } from '@/lib/say'
+import { getSayData, SAY_COMMENTS_ANCHOR, sayExcerpt, sayHref, sayImageUrl, sayLabel } from '@/lib/say'
 import { SAY_ID } from '@/lib/say-contract.mjs'
 
 export const dynamic = 'force-dynamic'
@@ -39,13 +39,8 @@ export default async function SayDetailPage(props: Props) {
     <div className="page-shell narrow article-shell animate-fade-up">
       {data ? (
         <>
-          <article className="article-detail">
-            <h1 className="sr-only">说说</h1>
-            <SayBody entry={data.entry} origin={data.origin} />
-            <footer className="say-meta">
-              <time dateTime={data.entry.date}>{formatSayDate(data.entry.date)}</time>
-            </footer>
-          </article>
+          <h1 className="sr-only">说说</h1>
+          <SayItem entry={data.entry} origin={data.origin} detail />
           <section id={SAY_COMMENTS_ANCHOR} className="comments-section say-comments" aria-labelledby="say-comments-title" tabIndex={-1}>
             <h2 id="say-comments-title" className="section-title">评论</h2>
             <ArtalkComments pageKey={sayHref(data.entry.id)} pageTitle={data.entry.title || sayLabel(data.entry)} />

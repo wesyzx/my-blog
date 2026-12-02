@@ -91,7 +91,21 @@ test('production say pages prioritize the body and isolate comments across live 
   assert.doesNotMatch(list.html, /测试说说|artalk-container/)
   const textArticle = [...list.html.matchAll(/<article class="say-item">([\s\S]*?)<\/article>/g)]
     .find((match) => match[1].includes('初次发布'))?.[1]
-  assert.ok(textArticle?.startsWith('<div class="prose say-body"'))
+  const detailArticle = detail.html.match(/<article class="say-item">([\s\S]*?)<\/article>/)?.[1]
+  for (const article of [textArticle, detailArticle]) {
+    assert.ok(article)
+    const layout = ['class="say-avatar"', 'class="say-author-name">Can Chou', 'class="say-date"', 'class="prose say-body"', 'class="say-actions"']
+    let position = -1
+    for (const part of layout) {
+      const index = article.indexOf(part)
+      assert.ok(index > position, `Expected ${part} in reading order`)
+      position = index
+    }
+    assert.match(article, /<img[^>]*class="say-avatar"[^>]*src="\/author-avatar\.jpg"/)
+    assert.match(article, /<time dateTime="2099-01-01">2099年1月1日<\/time>/i)
+  }
+  assert.match(detailArticle, /href="#comments"/)
+  assert.doesNotMatch(home.html, /class="say-avatar"/)
   assert.match(detail.html, /<h1 class="sr-only">说说<\/h1>/)
   assert.doesNotMatch(detail.html, /<h1[^>]*>测试说说/)
   assert.match(detail.html, /<title>测试说说 \| 轨道之外<\/title>/)

@@ -556,6 +556,19 @@ button { font: inherit; }
 
 .stream-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .stream-meta > span { flex-shrink: 0; color: var(--color-text-muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; }
+.say-item { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; column-gap: 12px; }
+.say-item > :not(.say-avatar) { grid-column: 2; }
+.say-avatar { grid-column: 1; grid-row: 1; aspect-ratio: 1; border-radius: 50%; object-fit: cover; }
+.say-author { display: grid; justify-items: start; row-gap: 2px; line-height: 1.35; }
+.say-author-name { color: var(--color-text-primary); font-size: .9375rem; font-weight: 600; }
+.say-date { display: flex; align-items: center; min-height: 24px; color: var(--color-text-muted); font-size: .8125rem; }
+.say-date a { display: inline-flex; align-items: center; min-height: 24px; text-decoration: underline; text-decoration-color: var(--color-border-strong); text-underline-offset: .22em; }
+.say-date a:hover { color: var(--color-text-primary); text-decoration-color: currentColor; }
+.say-item > .say-body { margin-top: 12px; }
+.say-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+.say-comment-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--color-border-default); border-radius: var(--radius-control); color: var(--color-text-muted); font-size: .8125rem; }
+.say-comment-link svg { width: 15px; height: 15px; }
+.say-comment-link:hover { border-color: var(--color-border-strong); background: var(--color-accent-light); color: var(--color-text-primary); }
 .say-list > .say-item { padding: 22px 0; }
 .say-list > .say-item:first-child { padding-top: 0; }
 .say-list > .say-item + .say-item { border-top: 1px solid var(--color-border-hairline); }
@@ -563,9 +576,8 @@ button { font: inherit; }
 .say-body img { display: block; margin: 0; max-height: 680px; object-fit: contain; }
 .say-body > :is(p, img) + :is(p, img), .say-preview + .say-body { margin-top: 12px; }
 .say-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-top: 12px; color: var(--color-text-muted); font-size: .8125rem; }
-.say-meta a, .stream-say .say-preview a { color: inherit; }
-.say-meta a { display: inline-flex; align-items: center; min-height: 24px; text-decoration: underline; text-decoration-color: var(--color-border-subtle); text-underline-offset: .22em; }
-.say-meta a:hover, .stream-say .say-preview a:hover { color: var(--color-accent); text-decoration: underline; text-underline-offset: .22em; }
+.stream-say .say-preview a { color: inherit; }
+.stream-say .say-preview a:hover { color: var(--color-accent); text-decoration: underline; text-underline-offset: .22em; }
 .say-comments { scroll-margin-top: 84px; }
 .home-stream .gallery-mosaic { margin-top: 18px; }
 

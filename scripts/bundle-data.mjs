@@ -407,7 +407,8 @@ async function buildBundle() {
 
   const selected = { posts: [], food: [], gallery: [] }
   let galleryControl = null
-  const notionSections = Object.keys(selected).filter((section) => CONTENT_SOURCES[section] === 'notion')
+  const buildSections = process.env.POSTS_API_URL === '' ? Object.keys(selected) : ['food', 'gallery']
+  const notionSections = buildSections.filter((section) => CONTENT_SOURCES[section] === 'notion')
   if (notionSections.length) {
     let remote
     try {
@@ -423,7 +424,7 @@ async function buildBundle() {
     }
     for (const section of notionSections) selected[section] = remote[section] || []
   }
-  const obsidianSections = Object.keys(selected).filter((section) =>
+  const obsidianSections = buildSections.filter((section) =>
     CONTENT_SOURCES[section] === 'obsidian'
     || (section === 'gallery' && CONTENT_SOURCES[section] === 'hybrid'))
   if (obsidianSections.length) {

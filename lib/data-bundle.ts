@@ -2,19 +2,7 @@
  * Auto-generated content snapshot. Do not edit manually.
  */
 export const bundleData = {
-  "posts": [
-    {
-      "slug": "tuotuokule",
-      "title": "妥妥哭了",
-      "date": "2026-10-20",
-      "category": "未分类",
-      "tags": [],
-      "excerpt": "",
-      "cover": "https://images.guanyan.me/20260619230307188.webp",
-      "published": true,
-      "content": "ajkfjak fopj ofqej jgkjagjk akdsfjak fkajf -eo l\n a\n faf\n a lfja f\n a f\n af \n af\n  af\n   af\n   aglg \n   e\n   faf\n   a\n   f\n   ad\n   f\n    af\n    a\n     df\n     a\n     df\n     a \n     f\n     a\nfa\ndfadfa\nd\nf\n\nggh\nr\nh\nrretwytuuy\nyet u\ny"
-    }
-  ],
+  "posts": [],
   "food": [
     {
       "slug": "fff",

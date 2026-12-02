@@ -1,5 +1,5 @@
 import BlogImage from '@/components/BlogImage'
-import { blogImageUrl } from '@/lib/blog-images.mjs'
+import { blogImageUrl, isBlogImage } from '@/lib/blog-images.mjs'
 import Link from 'next/link'
 import ImageLightbox from '@/components/ImageLightbox'
 import { formatItemDate } from '@/lib/format'
@@ -34,7 +34,7 @@ export default function PostCover({
           alt={title}
           fill
           sizes={sizes}
-          unoptimized={process.env.NODE_ENV === 'development'}
+          unoptimized={!isBlogImage(src)}
           data-lightbox-src={blogImageUrl(src, { preset: 'full' })}
         />
       </Link>

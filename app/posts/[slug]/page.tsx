@@ -1,18 +1,20 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { MDXRemote } from 'next-mdx-remote/rsc'
 import { getAllPosts, getPostBySlug } from '@/lib/posts'
+import { isBlogImage } from '@/lib/blog-images.mjs'
 import PageHeader from '@/components/PageHeader'
 import { createPageMetadata } from '@/lib/metadata'
 import ArtalkComments from '@/components/ArtalkComments'
 import BlogImage from '@/components/BlogImage'
 import ImageLightbox from '@/components/ImageLightbox'
-import MarkdownImage from '@/components/MarkdownImage'
+import PostMarkdown from '@/components/PostMarkdown'
 import Icon from '@/components/Icon'
 
-export function generateStaticParams() { return getAllPosts().map((post) => ({ slug: post.slug })) }
+export const dynamic = 'force-dynamic'
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const post = getPostBySlug((await params).slug)
+  const posts = await getAllPosts()
+  const post = posts && getPostBySlug(posts, (await params).slug)
   if (!post) return {}
   return createPageMetadata({
     title: post.title,
@@ -24,10 +26,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const post = getPostBySlug(slug)
+  const allPosts = await getAllPosts()
+  if (!allPosts) throw new Error('Post publication is unavailable')
+  const post = getPostBySlug(allPosts, slug)
   if (!post) notFound()
 
-  const allPosts = getAllPosts()
   const currentIndex = allPosts.findIndex((p) => p.slug === post.slug)
   const prevPost = currentIndex > 0 ? allPosts[currentIndex - 1] : null
   const nextPost = currentIndex >= 0 && currentIndex < allPosts.length - 1 ? allPosts[currentIndex + 1] : null
@@ -54,15 +57,15 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
               src={post.cover}
               alt=""
               fill
+              unoptimized={!isBlogImage(post.cover)}
               fetchPriority="high"
               sizes="(max-width: 860px) calc(100vw - 40px), (max-width: 976px) calc(100vw - 48px), 880px"
             />
           </figure>
         )}
 
-        {/* 保留服务端 MDX 正文，客户端只增强图片交互。 */}
         <ImageLightbox className="prose">
-          <MDXRemote source={post.content} components={{ img: MarkdownImage }} />
+          <PostMarkdown source={post.content} />
         </ImageLightbox>
       </article>
 

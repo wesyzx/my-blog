@@ -120,6 +120,8 @@ npm run obsidian:preview
 
 仓库的 `content/source.json` 已将博文、美食设为 Obsidian，相册设为 `hybrid`；`CONTENT_SOURCE` 可覆盖博文来源，
 `FOOD_CONTENT_SOURCE` 和 `GALLERY_CONTENT_SOURCE` 可分别覆盖美食与相册来源，留空使用仓库配置。
+
+生产博文在请求时从 Cloudflare 读取，日常发布、修改和撤下直接经 LiveSync → ECS → Cloudflare 生效。`POSTS_API_URL` 可覆盖 Worker 地址。见 [博文动态发布](docs/posts.md)。
 三个板块全部使用 Obsidian 时，构建不再请求 Notion。
 默认读取仓库内 `content/obsidian`，该目录只保存已批准发布的副本，不包含私人 Vault 或草稿。
 构建时只复制已发布文章实际引用到的附件到 `public/obsidian`，正文中的本地附件会改写成

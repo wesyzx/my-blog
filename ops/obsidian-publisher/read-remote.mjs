@@ -12,6 +12,9 @@ import { GALLERY_CONTROL_FILE, parseGalleryControl } from '../../lib/gallery-con
 import { r2Sources } from '../../lib/r2-media.mjs'
 import { exportSay } from './say-export.mjs'
 import { advanceSay } from './say-cycle.mjs'
+import { exportPosts } from './posts-export.mjs'
+import { advanceSnapshot } from './snapshot-cycle.mjs'
+import { POSTS_MEDIA_PATH, POSTS_SNAPSHOT_PATH, parsePostsSnapshot, postSnapshotMedia } from '../../lib/posts-contract.mjs'
 
 setGlobalLogFunction(() => {})
 const counters = { reads: 0, blocked: 0 }
@@ -19,11 +22,16 @@ const configPath = process.env.LIVESYNC_READER_CONFIG
 const outputRoot = process.env.LIVESYNC_EXPORT_ROOT
 const sayDryRun = process.argv.includes('--say-dry-run')
 const sayOnly = sayDryRun || process.argv.includes('--say-only')
+const postsDryRun = process.argv.includes('--posts-dry-run')
+const postsOnly = postsDryRun || process.argv.includes('--posts-only')
+const dynamicPosts = process.env.OBSIDIAN_POSTS_DYNAMIC === '1'
 const MAX_ATTACHMENT_SIZE = 50 * 1024 * 1024
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/
 
 async function main() {
-  if (!configPath || (!sayOnly && !outputRoot)) throw new Error('Reader configuration and export directory are required')
+  if (!configPath || (!sayOnly && !postsOnly && !outputRoot) || (sayOnly && postsOnly)) {
+    throw new Error('Reader configuration or export mode is invalid')
+  }
   const options = JSON.parse(await fs.readFile(configPath, 'utf8'))
   const databaseUrl = `${options.url.replace(/\/+$/, '')}/${encodeURIComponent(options.database)}`
   const connection = new DirectFileManipulator(options, {
@@ -56,6 +64,22 @@ async function main() {
         stateDir: process.env.STATE_DIRECTORY,
       })
       console.log(JSON.stringify({ phase, count: snapshot.entries.length, revision: snapshot.revision, counters }))
+      return
+    }
+    if (postsOnly) {
+      staging = await fs.mkdtemp(path.join(process.env.RUNTIME_DIRECTORY || os.tmpdir(), 'posts-'))
+      const snapshot = await exportPosts({ database, enumerate, checkRevision, read, staging, counters })
+      const phase = postsDryRun ? 'dry_run' : await advanceSnapshot(snapshot, staging, {
+        url: process.env.POSTS_PUBLISH_URL,
+        token: process.env.POSTS_PUBLISH_TOKEN,
+        stateDir: process.env.STATE_DIRECTORY,
+        allowInitialEmpty: process.env.POSTS_ALLOW_EMPTY_INITIAL === '1',
+      }, {
+        snapshotPath: POSTS_SNAPSHOT_PATH, mediaPath: POSTS_MEDIA_PATH,
+        parseSnapshot: parsePostsSnapshot, mediaIds: postSnapshotMedia,
+      })
+      console.log(JSON.stringify({ phase, count: snapshot.entries.length, attachments: postSnapshotMedia(snapshot).size,
+        revision: snapshot.revision, counters, ...(postsDryRun ? { slugs: snapshot.entries.map((post) => post.slug) } : {}) }))
       return
     }
     const before = (await database.info()).update_seq
@@ -134,7 +158,7 @@ async function main() {
 
     for (const [filePath, meta] of [...metadata].sort(([left], [right]) => left.localeCompare(right))) {
       const section = publishSection(filePath)
-      if (!section) continue
+      if (!section || (dynamicPosts && section === 'posts')) continue
       const buffer = await readMarkdown(filePath, meta)
       const source = buffer.toString('utf8')
       const match = source.match(FRONTMATTER)
@@ -189,7 +213,7 @@ async function main() {
 }
 
 main().then(() => process.exit(0)).catch(async (error) => {
-  if (sayOnly && !sayDryRun && process.env.STATE_DIRECTORY) {
+  if (((sayOnly && !sayDryRun) || (postsOnly && !postsDryRun)) && process.env.STATE_DIRECTORY) {
     await fs.rm(path.join(process.env.STATE_DIRECTORY, 'candidate.json'), { force: true }).catch(() => {})
   }
   if (process.env.LIVESYNC_READER_DIAGNOSTIC_FILE) {
@@ -198,7 +222,8 @@ main().then(() => process.exit(0)).catch(async (error) => {
       { mode: 0o600 })
   }
   // Library exceptions can contain credentials or note data. Keep details off shared logs.
-  console.error(sayOnly ? 'Say cycle failed; verify the source or Cloudflare connection.' :
+  console.error(postsOnly ? 'Posts cycle failed; verify the source, configuration or Cloudflare connection.' :
+    sayOnly ? 'Say cycle failed; verify the source or Cloudflare connection.' :
     'LiveSync export failed; previous published snapshot preserved.')
   process.exit(1)
 })

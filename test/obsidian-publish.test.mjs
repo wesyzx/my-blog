@@ -33,13 +33,38 @@ function fixture(t) {
   writeFileSync(path.join(source, 'posts/草稿.md'), '---\npublished: false\n---\nPRIVATE DRAFT')
   writeFileSync(path.join(source, 'attachments/图片 1.jpg'), 'approved image')
   writeFileSync(path.join(source, 'attachments/private.txt'), 'PRIVATE ATTACHMENT')
-  const publish = (...args) => execFileSync(process.execPath, [publisher, ...args], {
+  const publishWith = (environment, ...args) => execFileSync(process.execPath, [publisher, ...args], {
     encoding: 'utf8', stdio: 'pipe', timeout: 10_000,
-    env: { ...process.env, OBSIDIAN_BLOG_DIR: source, OBSIDIAN_PUBLISH_REPO: repo,
+    env: { ...process.env, ...environment, OBSIDIAN_BLOG_DIR: source, OBSIDIAN_PUBLISH_REPO: repo,
       OBSIDIAN_PUBLISH_RESULT_FILE: path.join(repo, '.tmp/publication-result.json') },
   })
-  return { root, repo, source, remote, git, publish }
+  return { root, repo, source, remote, git, publish: (...args) => publishWith({}, ...args),
+    publishDynamic: () => publishWith({ OBSIDIAN_POSTS_DYNAMIC: '1' }) }
 }
+
+test('dynamic posts never reach the Git publisher while gallery changes still push', (t) => {
+  const f = fixture(t)
+  mkdirSync(path.join(f.source, 'gallery'))
+  const album = path.join(f.source, 'gallery/相册.md')
+  const galleryNote = (title) => `---\npublished: true\ntitle: ${title}\ndate: 2026-10-19\n---\n`
+  writeFileSync(album, galleryNote('Original album'))
+  f.publish()
+  const baseline = f.git(['rev-parse', 'origin/main'])
+  const legacy = readFileSync(path.join(f.repo, 'content/obsidian/posts/文章.md'), 'utf8')
+  writeFileSync(path.join(f.source, 'posts/文章.md'), '---\npublished: true\ninvalid post that only the dynamic publisher should validate')
+  writeFileSync(path.join(f.source, 'attachments/图片 1.jpg'), 'private newer bytes')
+  f.publishDynamic()
+  assert.equal(f.git(['rev-parse', 'origin/main']), baseline)
+  rmSync(path.join(f.source, 'posts/文章.md'))
+  f.publishDynamic()
+  assert.equal(f.git(['rev-parse', 'origin/main']), baseline)
+  writeFileSync(album, galleryNote('Edited album'))
+  f.publishDynamic()
+  assert.notEqual(f.git(['rev-parse', 'origin/main']), baseline)
+  assert.equal(f.git(['-c', 'core.quotepath=false', 'diff', '--name-only', baseline, 'origin/main']), 'content/obsidian/gallery/相册.md')
+  assert.equal(readFileSync(path.join(f.repo, 'content/obsidian/posts/文章.md'), 'utf8'), legacy)
+  assert.equal(readFileSync(path.join(f.repo, 'content/obsidian/attachments/图片 1.jpg'), 'utf8'), 'approved image')
+})
 
 test('publisher carries gallery ownership through note deletion and refuses lost registry history', (t) => {
   const f = fixture(t)

@@ -3,6 +3,7 @@ import ContentStream from '@/components/ContentStream'
 import OrbitHero from '@/components/OrbitHero'
 import { itemDateKey } from '@/lib/format'
 import { createPageMetadata } from '@/lib/metadata'
+import { getAllPosts } from '@/lib/posts'
 import { getSayData } from '@/lib/say'
 import { getAllSiteUpdates } from '@/lib/site-updates'
 
@@ -15,7 +16,8 @@ export const metadata = createPageMetadata({
 })
 
 export default async function Home() {
-  const updates = getAllSiteUpdates(await getSayData())
+  const [posts, say] = await Promise.all([getAllPosts(), getSayData()])
+  const updates = getAllSiteUpdates(posts ?? [], say)
     .filter(({ kind }) => kind === 'post' || kind === 'say' || kind === 'gallery')
     .sort((left, right) => itemDateKey(right.date).localeCompare(itemDateKey(left.date)))
   const latest = updates.slice(0, 16)

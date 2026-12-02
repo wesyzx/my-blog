@@ -24,7 +24,7 @@ test('the content builder preserves snapshots on source failure and reads the lo
 
   execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/bundle-data.mjs', import.meta.url))], {
     cwd,
-    env: { ...process.env, NOTION_TOKEN: '', CONTENT_STRICT: '' },
+    env: { ...process.env, POSTS_API_URL: '', NOTION_TOKEN: '', CONTENT_STRICT: '' },
     stdio: 'pipe',
     timeout: 10_000,
   })
@@ -67,7 +67,7 @@ test('the content builder falls back to the food and gallery snapshot when Notio
   execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/bundle-data.mjs', import.meta.url))], {
     cwd,
     env: {
-      ...process.env,
+      ...process.env, POSTS_API_URL: '',
       CONTENT_SOURCE: 'obsidian',
       OBSIDIAN_BLOG_DIR: path.join(cwd, 'obsidian'),
       NOTION_TOKEN: '',
@@ -99,7 +99,7 @@ test('the Obsidian source refuses to erase existing posts unless explicitly allo
   assert.throws(() => execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/bundle-data.mjs', import.meta.url))], {
     cwd,
     env: {
-      ...process.env,
+      ...process.env, POSTS_API_URL: '',
       CONTENT_SOURCE: 'obsidian',
       OBSIDIAN_BLOG_DIR: path.join(cwd, 'obsidian'),
       CONTENT_ALLOW_EMPTY: '',
@@ -128,7 +128,7 @@ test('all three Obsidian sources build without contacting Notion and preserve co
   }
   const output = execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/bundle-data.mjs', import.meta.url))], {
     cwd,
-    env: { ...process.env, NOTION_TOKEN: 'deliberately-invalid', CONTENT_STRICT: '1', CONTENT_SOURCE: '' },
+    env: { ...process.env, POSTS_API_URL: '', NOTION_TOKEN: 'deliberately-invalid', CONTENT_STRICT: '1', CONTENT_SOURCE: '' },
     stdio: 'pipe', timeout: 10_000, encoding: 'utf8',
   })
   assert.equal(output.includes('Notion 同步失败'), false)
@@ -178,7 +178,7 @@ test('Obsidian R2 albums use source metadata and survive a metadata endpoint rol
       }
     `)
     execFileSync(process.execPath, ['--import', probe, fileURLToPath(new URL('../scripts/bundle-data.mjs', import.meta.url))], {
-      cwd, env: { ...process.env, NOTION_TOKEN: '', CONTENT_SOURCE: '', CONTENT_ALLOW_EMPTY: '1', OBSIDIAN_BLOG_DIR: path.join(cwd, 'content/obsidian') },
+      cwd, env: { ...process.env, POSTS_API_URL: '', NOTION_TOKEN: '', CONTENT_SOURCE: '', CONTENT_ALLOW_EMPTY: '1', OBSIDIAN_BLOG_DIR: path.join(cwd, 'content/obsidian') },
       stdio: 'pipe', timeout: 10_000,
     })
     const output = readFileSync(path.join(cwd, 'lib/data-bundle.ts'), 'utf8')
@@ -218,7 +218,7 @@ function runGalleryBundle(cwd, fetchBody, extraEnv = {}) {
   execFileSync(process.execPath, ['--import', probe, fileURLToPath(new URL('../scripts/bundle-data.mjs', import.meta.url))], {
     cwd,
     env: {
-      ...process.env,
+      ...process.env, POSTS_API_URL: '',
       NOTION_TOKEN: '',
       CONTENT_SOURCE: '',
       GALLERY_CONTENT_SOURCE: '',

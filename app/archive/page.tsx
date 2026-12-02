@@ -2,8 +2,11 @@ import ContentStream from '@/components/ContentStream'
 import ArchiveHeatmap from '@/components/ArchiveHeatmap'
 import PageHeader from '@/components/PageHeader'
 import { createPageMetadata } from '@/lib/metadata'
+import { getAllPosts } from '@/lib/posts'
 import { isSectionVisible } from '@/lib/site-visibility'
 import { getAllSiteUpdates, type SiteUpdate } from '@/lib/site-updates'
+
+export const dynamic = 'force-dynamic'
 
 const archiveDescription = isSectionVisible('/food')
   ? '按年月收拢轨道之外留下的文章、相册与美食记录。'
@@ -38,8 +41,8 @@ function groupUpdates(updates: SiteUpdate[]) {
   return Array.from(years.entries())
 }
 
-export default function ArchivePage() {
-  const updates = getAllSiteUpdates()
+export default async function ArchivePage() {
+  const updates = getAllSiteUpdates(await getAllPosts() ?? [])
   const groups = groupUpdates(updates)
 
   return (

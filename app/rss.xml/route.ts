@@ -4,14 +4,20 @@
  * 为 RSS 阅读器提供博客文章订阅，
  * 访问 /rss.xml 获取 XML 格式的内容更新。
  */
-import { getAllPosts, getPostBySlug } from '@/lib/posts'
+import { getAllPosts } from '@/lib/posts'
 import { SITE_NAME, SITE_URL } from '@/lib/metadata'
-import { cdata, xml, summarize, contentHtml } from '@/lib/rss-content'
+import { cdata, xml, summarize } from '@/lib/rss-content'
+import { postMarkdownHtml } from '@/lib/post-markdown.mjs'
 
 const SITE_DESCRIPTION = '回忆已成，故事待叙，后会有期'
+const cacheControl = 'no-store, max-age=0'
+export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const posts = getAllPosts()
+  const posts = await getAllPosts()
+  if (!posts) return new Response('Post publication is unavailable', {
+    status: 503, headers: { 'Cache-Control': cacheControl },
+  })
 
   const items = posts.map((post) => {
     const url = `${SITE_URL}/posts/${encodeURIComponent(post.slug)}`
@@ -19,10 +25,9 @@ export async function GET() {
     // RSS 2.0 要求 RFC 822 格式的日期
     const pubDate = Number.isNaN(date.getTime()) ? new Date().toUTCString() : date.toUTCString()
 
-    // 列表接口只带元数据，正文要按 slug 单独取
-    const content = getPostBySlug(post.slug)?.content ?? ''
+    const content = post.content
     const summary = summarize(post.title, post.excerpt, content)
-    const body = content.trim() ? contentHtml(content, SITE_URL) : ''
+    const body = content.trim() ? postMarkdownHtml(content, url) : ''
 
     return `<item>
       <title><![CDATA[${cdata(post.title)}]]></title>
@@ -51,7 +56,7 @@ export async function GET() {
   return new Response(rss, {
     headers: {
       'Content-Type': 'application/rss+xml; charset=utf-8',
-      'Cache-Control': 's-maxage=3600, stale-while-revalidate',
+      'Cache-Control': cacheControl,
     },
   })
 }

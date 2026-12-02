@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { importTypeScript } from './helpers/import-typescript.mjs'
+import { postMarkdownHtml as contentHtml } from '../lib/post-markdown.mjs'
 
-const { cdata, contentHtml, summarize, xml } = await importTypeScript(new URL('../lib/rss-content.ts', import.meta.url))
+const { cdata, summarize, xml } = await importTypeScript(new URL('../lib/rss-content.ts', import.meta.url))
 
 test('RSS resolves Obsidian attachments and internal links to absolute site URLs', () => {
   const html = contentHtml([

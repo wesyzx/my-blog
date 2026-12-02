@@ -1,11 +1,12 @@
 import Link from 'next/link'
-import { getAllCategories, getAllPosts } from '@/lib/posts'
+import { getAllPosts } from '@/lib/posts'
 import PostCard from '@/components/PostCard'
 import Icon from '@/components/Icon'
 import PageHeader from '@/components/PageHeader'
 import { createPageMetadata } from '@/lib/metadata'
 
 const POSTS_PER_PAGE = 10
+export const dynamic = 'force-dynamic'
 
 export const metadata = createPageMetadata({
   title: '博文',
@@ -17,9 +18,9 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
   const params = await searchParams
   const category = params.category ?? ''
   const requestedPage = Math.max(1, Number.parseInt(params.page ?? '1', 10) || 1)
-  const posts = getAllPosts()
-  const categories = getAllCategories()
-  const filtered = category ? posts.filter((post) => post.category === category) : posts
+  const posts = await getAllPosts()
+  const categories = ['全部', ...new Set((posts ?? []).map((post) => post.category).filter((item) => item !== '全部'))]
+  const filtered = (posts ?? []).filter((post) => !category || post.category === category)
   const totalPages = Math.max(1, Math.ceil(filtered.length / POSTS_PER_PAGE))
   const page = Math.min(requestedPage, totalPages)
   const pagedPosts = filtered.slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE)
@@ -54,7 +55,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
             <PostCard key={post.slug} post={post} />
           ))
         ) : (
-          <div className="empty-state">这个分类还没有文章。</div>
+          <div className="empty-state">{posts ? (category ? '这个分类还没有文章。' : '还没有博文。') : '暂时无法加载博文。'}</div>
         )}
       </section>
 

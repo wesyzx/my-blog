@@ -14,6 +14,7 @@ const DESTINATION_ROOT = path.join(REPO_ROOT, 'content/obsidian')
 const TEMP_ROOT = path.join(REPO_ROOT, '.tmp')
 const LOCK_PATH = path.join(TEMP_ROOT, 'obsidian-publish.lock')
 const LOCK_STALE_MS = 30 * 60 * 1000
+const dynamicPosts = process.env.OBSIDIAN_POSTS_DYNAMIC === '1'
 const git = async (args, options = {}) => {
   try {
     return await execFileAsync('git', args, {
@@ -118,17 +119,23 @@ async function stagePublish(source) {
   if (previousControl?.albumIds.some((id) => !control?.albumIds.includes(id))) {
     throw new Error('相册同步记录缺失或丢失已接管相册，请恢复记录后再发布')
   }
+  const sections = dynamicPosts ? ['food', 'gallery'] : ['posts', 'food', 'gallery']
   const content = await loadObsidianContent({
     blogRoot: source,
+    sections,
     attachmentBaseUrl: '/obsidian',
     attachmentRoots: ['attachments'],
   })
   if (!control && !Object.values(content).some((entries) => entries.length)) {
     throw new Error('The Vault Blog directory has no published content; refusing to erase the published copy')
   }
+  if (dynamicPosts && await pathExists(path.join(DESTINATION_ROOT, 'posts'))) {
+    const frozen = await loadObsidianContent({ blogRoot: DESTINATION_ROOT, sections: ['posts'] })
+    content.posts = frozen.posts
+  }
   const heldSections = []
   const canClearGallery = !!control || await galleryCanBecomeEmpty()
-  for (const section of ['posts', 'food', 'gallery']) {
+  for (const section of sections) {
     const previous = await fs.readdir(path.join(DESTINATION_ROOT, section)).catch((error) => {
       if (error.code === 'ENOENT') return []
       throw error
@@ -146,7 +153,7 @@ async function stagePublish(source) {
   await fs.mkdir(TEMP_ROOT, { recursive: true })
   const staging = await fs.mkdtemp(path.join(TEMP_ROOT, 'obsidian-publish-'))
   try {
-    const activePosts = Object.entries(content).filter(([section]) => !heldSections.includes(section)).flatMap(([, entries]) => entries)
+    const activePosts = sections.filter((section) => !heldSections.includes(section)).flatMap((section) => content[section])
     const savedPosts = heldSections.flatMap((section) => content[section])
     const attachments = await copyPublishedAttachments({ blogRoot: source, posts: activePosts, destinationRoot: staging })
     // Preserve only attachments referenced by held sections, detecting path collisions.
@@ -170,7 +177,13 @@ async function stagePublish(source) {
       await fs.rm(savedStaging, { recursive: true, force: true })
     }
     for (const section of ['posts', 'food', 'gallery']) await fs.mkdir(path.join(staging, section), { recursive: true })
-    const files = [...attachments]
+    // Keep historical asset URLs beside the frozen Git posts; live food and
+    // gallery references take precedence when they share an attachment path.
+    const legacyAttachments = dynamicPosts ? await copyPublishedAttachments({
+      blogRoot: DESTINATION_ROOT, posts: content.posts, destinationRoot: staging, skipExisting: true,
+    }) : []
+    const publishedAttachments = [...new Set([...attachments, ...legacyAttachments])]
+    const files = [...publishedAttachments]
     if (control) {
       await fs.writeFile(path.join(staging, GALLERY_CONTROL_FILE), control.source)
       files.push(GALLERY_CONTROL_FILE)
@@ -183,7 +196,8 @@ async function stagePublish(source) {
         files.push(relative)
       }
     }
-    return { posts, content, attachments, staging, heldSections, revision: await obsidianRevision(staging, files) }
+    return { posts, content, attachments: publishedAttachments,
+      staging, heldSections, revision: await obsidianRevision(staging, files) }
   } catch (error) {
     await fs.rm(staging, { recursive: true, force: true })
     throw error

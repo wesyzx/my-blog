@@ -1,52 +1,69 @@
-/**
- * 文章内容管理模块
- *
- * 从构建时生成的内容快照读取已发布文章，
- * 为博客的文章列表和详情页提供数据。
- */
+import 'server-only'
+import { cache } from 'react'
 import { bundleData } from './data-bundle'
 import { decodeRouteSlug } from './slug'
+import { MAX_POSTS_SNAPSHOT_BYTES, POSTS_SNAPSHOT_PATH, parsePostsSnapshot } from './posts-contract.mjs'
+import { readLimited } from './read-limited.mjs'
+import { safePostUrl } from './post-markdown.mjs'
 
-/** 文章元数据（不含正文，用于列表页） */
 export interface PostMeta {
-  slug: string // 文章网址中的唯一标识
+  slug: string
   title: string
   date: string
-  category: string // 博文分类：生活 / 技术 / 摄影 / 学习
+  category: string
   tags: string[]
-  excerpt: string // 摘要
-  cover: string // 封面图 URL
+  excerpt: string
+  cover: string
   published: boolean
 }
 
-/** 完整文章（含 Markdown 正文，用于详情页） */
 export interface Post extends PostMeta {
   content: string
 }
 
-/**
- * 获取所有已发布文章（仅元数据，按日期倒序）
- * 用于首页、分类筛选等列表场景
- */
-export function getAllPosts(): PostMeta[] {
-  return bundleData.posts as PostMeta[];
+function configuredPostsUrl() {
+  return process.env.POSTS_API_URL ?? (process.env.NODE_ENV === 'production' ? 'https://posts.215320.xyz' : '')
 }
 
-/**
- * 根据 slug 获取单篇文章详情（含正文内容）
- * @returns 文章对象，找不到则返回 null
- */
-export function getPostBySlug(slug: string): Post | null {
-  const decodedSlug = decodeRouteSlug(slug)
-  return (bundleData.posts as Post[]).find(p => p.slug === decodedSlug) || null;
+export function getPostsOrigin() {
+  try {
+    const url = new URL(configuredPostsUrl())
+    const loopback = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    if ((!loopback && url.protocol !== 'https:') || url.username || url.password ||
+        url.pathname !== '/' || url.search || url.hash) return null
+    return url.origin
+  } catch {
+    return null
+  }
 }
 
-/**
- * 获取所有文章中出现的分类列表
- * @returns 分类数组，首位固定为「全部」
- */
-export function getAllCategories(): string[] {
-  const posts = getAllPosts()
-  const categories = posts.map((post) => post.category)
-  return ['全部', ...Array.from(new Set(categories))]
+export const getAllPosts = cache(async (): Promise<Post[] | null> => {
+  // Local development and explicit overrides can use the bundled content.
+  // Keep withdrawn content out when the production Worker is unavailable.
+  if (!configuredPostsUrl()) {
+    return (bundleData.posts as Post[]).map((post) => ({ ...post, cover: safePostUrl(post.cover, true) }))
+  }
+
+  const origin = getPostsOrigin()
+  if (!origin) return null
+  try {
+    const response = await fetch(new URL(POSTS_SNAPSHOT_PATH, origin), {
+      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(3_000),
+    })
+    if (!response.ok) {
+      await response.body?.cancel()
+      return null
+    }
+    const bytes = await readLimited(response, MAX_POSTS_SNAPSHOT_BYTES)
+    if (!bytes) return null
+    const snapshot = parsePostsSnapshot(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)))
+    return snapshot?.entries ?? null
+  } catch {
+    return null
+  }
+})
+
+export function getPostBySlug(posts: Post[], slug: string) {
+  const decoded = decodeRouteSlug(slug)
+  return posts.find((post) => post.slug === slug || post.slug === decoded)
 }

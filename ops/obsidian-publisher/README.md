@@ -4,6 +4,11 @@ The same reader also has a separate `--say-only` mode for `Blog/say/*.md`.
 It runs under `obsidian-blog-say.timer` and publishes to Cloudflare at runtime.
 See the [say setup and verification guide](../../docs/say.md).
 
+For request-time posts, see the [posts cutover guide](../../docs/posts.md).
+After cutover, `obsidian-blog-posts.timer` handles posts independently.
+`OBSIDIAN_POSTS_DYNAMIC=1` keeps the legacy posts mirror fixed while the Git
+publisher continues publishing food and gallery.
+
 The existing LiveSync database remains the source. The exporter uses the existing
 encryption key, so the server can decrypt the Vault. Only `Blog/posts/*.md`,
 `Blog/food/*.md`, and `Blog/gallery/*.md` with boolean `published: true` and their

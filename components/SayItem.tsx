@@ -4,7 +4,7 @@ import Icon from '@/components/Icon'
 import SayBody from '@/components/SayBody'
 import { formatSayDate, SAY_COMMENTS_ANCHOR, sayHref, sayLabel } from '@/lib/say'
 import type { SayEntry } from '@/lib/say-contract.mjs'
-import { AUTHOR_NAME } from '@/lib/site-branding'
+import { AUTHOR_NAME, PROFILE_AVATAR } from '@/lib/site-branding'
 
 export default function SayItem({ entry, detail = false }: {
   entry: SayEntry
@@ -15,7 +15,7 @@ export default function SayItem({ entry, detail = false }: {
   const label = sayLabel(entry)
   return (
     <article className="say-item">
-      <Image className="say-avatar" src="/say-author-avatar.jpg" alt="" width={36} height={36} unoptimized />
+      <Image className="say-avatar" src={PROFILE_AVATAR} alt="" width={36} height={36} unoptimized />
       <header className="say-author">
         <span className="say-author-name">{AUTHOR_NAME}</span>
         <time className="say-date" dateTime={entry.date}>{date}</time>

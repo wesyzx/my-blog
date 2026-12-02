@@ -94,7 +94,7 @@ test('production say pages prioritize the body and isolate comments across live 
   const detailArticle = detail.html.match(/<article class="say-item">([\s\S]*?)<\/article>/)?.[1]
   for (const article of [textArticle, detailArticle]) {
     assert.ok(article)
-    const layout = ['class="say-author-name">Can Chou', 'class="say-date"', 'class="prose say-body"', 'class="say-actions"']
+    const layout = ['class="say-author-name">Ferry Zhou', 'class="say-date"', 'class="prose say-body"', 'class="say-actions"']
     let position = -1
     for (const part of layout) {
       const index = article.indexOf(part)

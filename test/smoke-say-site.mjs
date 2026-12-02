@@ -8,6 +8,9 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import worker from '../cloudflare/say/worker.mjs'
 import { memoryBucket, png, sha256, snapshotOf } from './helpers/say-r2.mjs'
+import { importTypeScript } from './helpers/import-typescript.mjs'
+
+const { AUTHOR_NAME } = await importTypeScript(new URL('../lib/site-branding.ts', import.meta.url))
 
 async function listen(server) {
   server.listen(0, '127.0.0.1')
@@ -83,9 +86,10 @@ test('production say pages prioritize the body and isolate comments across live 
   assert.match(home.html, /href="\/say"/)
   assert.match(home.html, /class="say-preview"><a href="\/say\/smoke-say">初次发布/)
   assert.match(home.html, /class="say-preview"><a href="\/say\/smoke-image">查看图片说说/)
+  assert.match(home.html, /<footer class="say-meta"><time dateTime="2099-01-01">2099年1月1日<\/time>/i)
+  assert.doesNotMatch(home.html, /\/say-author-avatar\.jpg/)
   assert.doesNotMatch(home.html, /测试说说/)
   assert.match(home.html, /class="item stream-item stream-post"/)
-  assert.match(list.html, /<a(?=[^>]*href="\/say\/smoke-say")(?=[^>]*aria-label="2099年1月1日 · 查看说说 · 初次发布)[^>]*><time dateTime="2099-01-01">2099年1月1日<\/time>/i)
   assert.match(list.html, /href="\/say\/smoke-say#comments"/)
   assert.match(list.html, /href="\/say\/smoke-image#comments"/)
   assert.doesNotMatch(list.html, /测试说说|artalk-container/)
@@ -94,16 +98,18 @@ test('production say pages prioritize the body and isolate comments across live 
   const detailArticle = detail.html.match(/<article class="say-item">([\s\S]*?)<\/article>/)?.[1]
   for (const article of [textArticle, detailArticle]) {
     assert.ok(article)
-    const layout = ['class="say-author-name">Ferry Zhou', 'class="say-date"', 'class="prose say-body"', 'class="say-actions"']
+    const layout = ['class="say-avatar"', `class="say-author-name">${AUTHOR_NAME}`, '<time class="say-date"', 'class="prose say-body"', 'class="say-actions"']
     let position = -1
     for (const part of layout) {
       const index = article.indexOf(part)
       assert.ok(index > position, `Expected ${part} in reading order`)
       position = index
     }
-    assert.doesNotMatch(article, /class="say-avatar"|\/author-avatar\.jpg/)
-    assert.match(article, /<time dateTime="2099-01-01">2099年1月1日<\/time>/i)
+    assert.match(article, /<img(?=[^>]*width="36")(?=[^>]*height="36")(?=[^>]*class="say-avatar")(?=[^>]*src="\/say-author-avatar\.jpg")[^>]*>/)
+    assert.match(article, /<time class="say-date" dateTime="2099-01-01">2099年1月1日<\/time><\/header>/i)
+    assert.doesNotMatch(article, /<a\b[^>]*>\s*<time|src="\/author-avatar\.jpg"/i)
   }
+  assert.equal((await fetch(blog + '/say-author-avatar.jpg')).status, 200)
   assert.match(detailArticle, /href="#comments"/)
   assert.match(detail.html, /<h1 class="sr-only">说说<\/h1>/)
   assert.doesNotMatch(detail.html, /<h1[^>]*>测试说说/)

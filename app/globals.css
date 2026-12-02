@@ -556,11 +556,12 @@ button { font: inherit; }
 
 .stream-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .stream-meta > span { flex-shrink: 0; color: var(--color-text-muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; }
+.say-item { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: start; column-gap: 12px; }
+.say-item > :not(.say-avatar) { grid-column: 2; }
+.say-avatar { grid-column: 1; grid-row: 1; border-radius: 50%; }
 .say-author { display: grid; justify-items: start; row-gap: 2px; line-height: 1.35; }
 .say-author-name { color: var(--color-text-primary); font-size: .9375rem; font-weight: 600; }
-.say-date { display: flex; align-items: center; min-height: 24px; color: var(--color-text-muted); font-size: .8125rem; }
-.say-date a { display: inline-flex; align-items: center; min-height: 24px; text-decoration: underline; text-decoration-color: var(--color-border-strong); text-underline-offset: .22em; }
-.say-date a:hover { color: var(--color-text-primary); text-decoration-color: currentColor; }
+.say-date { color: var(--color-text-muted); font-size: .8125rem; }
 .say-item > .say-body { margin-top: 12px; }
 .say-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
 .say-comment-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--color-border-default); border-radius: var(--radius-control); color: var(--color-text-muted); font-size: .8125rem; }
@@ -570,7 +571,10 @@ button { font: inherit; }
 .say-list > .say-item:first-child { padding-top: 0; }
 .say-list > .say-item + .say-item { border-top: 1px solid var(--color-border-hairline); }
 .say-body p, .say-preview { margin: 0; color: var(--color-text-secondary); font-size: 1.0625rem; font-weight: 400; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
-.say-body img { display: block; margin: 0; max-height: 680px; object-fit: contain; }
+.say-body img { display: block; margin: 0; width: auto; height: auto; max-width: min(100%, 420px); max-height: 460px; object-fit: contain; }
+@media (max-width: 600px) {
+  .say-body img { max-height: min(460px, 55svh); }
+}
 .say-body > :is(p, img) + :is(p, img), .say-preview + .say-body { margin-top: 12px; }
 .say-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-top: 12px; color: var(--color-text-muted); font-size: .8125rem; }
 .stream-say .say-preview a { color: inherit; }

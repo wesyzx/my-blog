@@ -83,17 +83,60 @@ async function fakePlugin() {
   const sayTemplate = await fs.readFile(new URL('../obsidian/blog-create/templates/说说模板.md', import.meta.url), 'utf8')
   const modals = []
   const commands = new Map()
+  const ribbons = new Map()
   const opened = []
-  const MarkdownView = class {}
-  const context = { module: { exports: {} }, console, URL, crypto, setInterval: () => 0, window: { setTimeout() {}, setInterval: () => 0 }, require: (id) => {
+  const notices = []
+  const editorActions = []
+  class MarkdownView {
+    editor = {
+      lastLine: () => 6,
+      setCursor: (line, column) => editorActions.push([line, column]),
+      focus: () => editorActions.push(['focus', modals.at(-1).closed]),
+    }
+  }
+  class FixtureDate extends Date {
+    constructor() { super(2026, 11, 2, 12) }
+  }
+  class Setting {
+    settingEl = { addClass() {} }
+    constructor(contentEl) { this.contentEl = contentEl }
+    setName(name) { this.name = name; return this }
+    addText(configure) {
+      const field = { inputEl: { focus() {} }, setPlaceholder() {}, onChange(change) { this.change = change } }
+      configure(field)
+      this.contentEl.fields.set(this.name, field)
+      return this
+    }
+    addTextArea(configure) { return this.addText(configure) }
+    addButton(configure) {
+      const button = {
+        setButtonText(label) { this.label = label; return this },
+        setCta() { return this },
+        onClick(click) { this.click = click },
+      }
+      configure(button)
+      this.contentEl.buttons.set(button.label, button)
+      return this
+    }
+  }
+  const context = { module: { exports: {} }, console, URL, crypto, Date: FixtureDate, setInterval: () => 0, window: { setTimeout() {}, setInterval: () => 0 }, require: (id) => {
     if (id === 'obsidian') return { Modal: class {
-      constructor(app) { this.app = app; modals.push(this) }
-      open() {}
+      constructor(app) {
+        this.app = app
+        this.contentEl = { createEl() {}, fields: new Map(), buttons: new Map(),
+          addEventListener(type, callback) { this[type] = callback },
+        }
+        modals.push(this)
+      }
+      open() { if (this.config) this.onOpen() }
+      close() { this.closed = true }
     }, Plugin: class {
-      addRibbonIcon() {}
+      addRibbonIcon(_icon, label, callback) { ribbons.set(label, callback) }
       addCommand(command) { commands.set(command.id, command) }
       registerInterval() {}
-    }, MarkdownView, parseYaml: YAML.parse, normalizePath: (value) => value }
+    }, MarkdownView, Setting, Notice: class {
+      constructor(message) { notices.push(message) }
+    }, parseYaml: YAML.parse, normalizePath: (value) => value }
     if (id === './gallery-model' && !process.env.BLOG_CREATE_TEST_BUNDLE) return model
     if (id === '../../lib/r2-media.mjs') return { r2Sources }
     if (id === './templates/说说模板.md') return sayTemplate
@@ -109,37 +152,125 @@ async function fakePlugin() {
     read: async (file) => file.source,
     createFolder: async (value) => files.set(value, { path: value, children: [] }),
     create: async (value, content) => {
-      const file = { path: value, source: content }
+      assert.ok(!files.has(value), 'vault.create must receive a free path')
+      const file = { path: value, basename: path.posix.basename(value, '.md'), source: content }
       files.set(value, file)
       files.get(path.posix.dirname(value)).children.push(file)
       return file
     },
     process: async (file, update) => { file.source = update(file.source) },
   }
-  plugin.app = { vault, workspace: { getLeaf: () => ({ openFile: async (file) => opened.push(file.path) }) } }
+  plugin.app = { vault, workspace: { getLeaf: () => ({
+    view: new MarkdownView(),
+    openFile: async (file, options) => opened.push({ path: file.path, options }),
+  }) } }
   plugin.loadData = async () => settings
   plugin.saveData = async (value) => { settings = value }
-  return { plugin, files, modals, commands, opened, settings: () => settings, remove: (file) => {
+  return { plugin, files, modals, commands, ribbons, opened, notices, editorActions, settings: () => settings, remove: (file) => {
     files.delete(file.path)
     files.get('Blog/gallery').children = files.get('Blog/gallery').children.filter((item) => item !== file)
   } }
 }
 
-test('the Obsidian new-say command opens a unique unpublished draft on each invocation', async () => {
-  const { plugin, files, commands, opened } = await fakePlugin()
+test('the say command and ribbon open the title modal and create distinct dated drafts', async () => {
+  const { plugin, files, modals, commands, ribbons, opened, notices, editorActions } = await fakePlugin()
   await plugin.onload()
   const command = commands.get('new-say')
   assert.equal(command.name, '新建说说')
-  await command.callback()
-  await command.callback()
-  assert.equal(opened.length, 2)
-  assert.notEqual(opened[0], opened[1])
-  for (const name of opened) {
-    const match = name.match(/^Blog\/say\/(\d{4}-\d{2}-\d{2})-([a-f0-9]{32})\.md$/)
-    assert.ok(match)
-    const [, frontmatter] = files.get(name).source.split('---')
-    assert.deepEqual(YAML.parse(frontmatter), { id: match[2], title: '', date: match[1], published: false })
+  commands.get('new-posts').callback()
+  const postModal = modals.at(-1)
+  await postModal.submit()
+  assert.equal(notices.at(-1), '请先填写标题')
+  assert.equal(opened.length, 0)
+  assert.ok(!postModal.closed)
+  assert.ok(!postModal.contentEl.fields.has('正文（选填）'))
+  command.callback()
+  const firstModal = modals.at(-1)
+  assert.equal(firstModal.config.folder, 'say')
+  firstModal.contentEl.fields.get('标题（选填）').change('  冬日随记  ')
+  firstModal.contentEl.fields.get('正文（选填）').change('另存正文')
+  await firstModal.contentEl.buttons.get('创建').click()
+  assert.equal(firstModal.closed, true)
+  const original = files.get('Blog/say/2026-12-02 冬日随记.md').source
+  assert.ok(original.endsWith('\n另存正文\n'))
+  const legacy = 'Blog/say/2026-12-02-419ca81545cf12de128857fd0c34e52d.md'
+  files.set(legacy, { path: legacy, source: '既有笔记' })
+
+  for (const launch of [ribbons.get('新建说说'), command.callback]) {
+    launch()
+    const modal = modals.at(-1)
+    modal.title = '冬日随记'
+    await modal.submit()
   }
+  assert.deepEqual(opened.map(({ path: name }) => name), [
+    'Blog/say/2026-12-02 冬日随记.md',
+    'Blog/say/2026-12-02 冬日随记 2.md',
+    'Blog/say/2026-12-02 冬日随记 3.md',
+  ])
+  assert.equal(files.get(opened[0].path).source, original)
+  assert.equal(files.get(legacy).source, '既有笔记')
+  const ids = new Set()
+  for (const { path: name, options } of opened) {
+    assert.equal(options.active, true)
+    assert.equal(options.state.mode, 'source')
+    const [, frontmatter] = files.get(name).source.split('---')
+    const data = YAML.parse(frontmatter)
+    assert.match(data.id, /^[a-f0-9]{32}$/)
+    assert.deepEqual(data, { id: data.id, title: '冬日随记', date: '2026-12-02', published: false })
+    assert.ok(!name.includes(data.id))
+    ids.add(data.id)
+  }
+  assert.equal(ids.size, 3)
+  assert.deepEqual(editorActions, [[6, 0], ['focus', true], [6, 0], ['focus', true], [6, 0], ['focus', true]])
+})
+
+test('say uses a short first paragraph for an untitled draft and opens blank and image-only drafts for editing', async () => {
+  const { plugin, files, modals, commands, opened } = await fakePlugin()
+  await plugin.onload()
+  const launch = commands.get('new-say').callback
+  const firstParagraph = '一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十'
+  const prose = `%%私密备注%%\n![[封面.jpg]]\n\n${firstParagraph}\n\n后面的段落不进文件名。`
+  const images = '![[照片.png|400]]\n\n![另一张](<../attachments/第二张.png>)'
+  for (const body of [prose, '', images]) {
+    launch()
+    const modal = modals.at(-1)
+    modal.contentEl.fields.get('正文（选填）').change(body)
+    modal.contentEl.keydown({
+      key: 'Enter', target: modal.bodyInput,
+      preventDefault: () => assert.fail('Enter in the multiline field must insert a newline'),
+    })
+    assert.ok(!modal.submitting)
+    await modal.contentEl.buttons.get('创建').click()
+  }
+  assert.deepEqual(opened.map(({ path: name }) => name), [
+    'Blog/say/2026-12-02 一二三四五六七八九十一二三四五六七八九十一二三四.md',
+    'Blog/say/2026-12-02 图片说说.md',
+    'Blog/say/2026-12-02 图片说说 2.md',
+  ])
+  for (const [index, { path: name, options }] of opened.entries()) {
+    const [, frontmatter, body] = files.get(name).source.split('---')
+    const data = YAML.parse(frontmatter)
+    assert.deepEqual(data, { id: data.id, title: '', date: '2026-12-02', published: false })
+    assert.match(data.id, /^[a-f0-9]{32}$/)
+    assert.equal(body.trim(), [prose, '', images][index])
+    assert.equal(options.state.mode, 'source')
+  }
+})
+
+test('say cleans filename punctuation and round-trips literal YAML and replacement characters in the title', async () => {
+  const { plugin, files, modals, commands, opened } = await fakePlugin()
+  await plugin.onload()
+  commands.get('new-say').callback()
+  const modal = modals.at(-1)
+  modal.title = '天气: "晴"/道路\\记录 #1 $& $$ $\'\npublished: true'
+  await modal.submit()
+  const name = 'Blog/say/2026-12-02 天气- -晴--道路-记录 -1 $& $$ $\' published- true.md'
+  assert.equal(opened[0].path, name)
+  const [, frontmatter] = files.get(name).source.split('---')
+  const data = YAML.parse(frontmatter)
+  assert.equal(data.title, modal.title)
+  assert.equal(data.published, false)
+  assert.equal(data.date, '2026-12-02')
 })
 
 test('Obsidian imports each album once, preserves local edits/deletions and refuses to recreate a lost registry', async () => {

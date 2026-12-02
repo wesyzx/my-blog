@@ -5,6 +5,7 @@ import ImageLightbox from '@/components/ImageLightbox'
 import PostCover from '@/components/PostCover'
 import { SayImage } from '@/components/SayBody'
 import { formatItemDate } from '@/lib/format'
+import { formatSayDate } from '@/lib/say'
 import type { SiteUpdate } from '@/lib/site-updates'
 
 const LABELS: Record<SiteUpdate['kind'], string> = {
@@ -21,6 +22,24 @@ function StreamItem({ update, headingLevel, sizes }: { update: SiteUpdate; headi
 
   if (update.kind === 'gallery' && update.album) {
     return <GalleryMoment album={update.album} headingLevel={headingLevel} />
+  }
+  if (update.kind === 'say') {
+    return (
+      <article className="item stream-item stream-say">
+        <Heading className="say-preview">
+          <Link href={update.href} prefetch={false}>{update.title}</Link>
+        </Heading>
+        {update.cover && (
+          <ImageLightbox className="prose say-body">
+            <SayImage src={update.cover} alt={update.coverAlt || '说说配图'} />
+          </ImageLightbox>
+        )}
+        <footer className="say-meta">
+          <time dateTime={update.date}>{formatSayDate(update.date)}</time>
+          <span>{LABELS.say}</span>
+        </footer>
+      </article>
+    )
   }
 
   if (update.kind === 'post' && update.cover) {
@@ -47,15 +66,11 @@ function StreamItem({ update, headingLevel, sizes }: { update: SiteUpdate; headi
         <span>{LABELS[update.kind]}</span>
       </span>
       <Heading className="item-title">
-        <Link href={update.href} prefetch={update.kind === 'say' ? false : undefined}>{update.title}</Link>
+        <Link href={update.href}>{update.title}</Link>
       </Heading>
       {update.detail && <p className="item-subtitle">{update.detail}</p>}
       {update.cover && (
-        update.kind === 'say' ? (
-          <ImageLightbox className="prose say-body">
-            <SayImage src={update.cover} alt={update.coverAlt || '说说配图'} />
-          </ImageLightbox>
-        ) : <ContentImage src={update.cover} alt={update.title} fit={update.kind === 'food' ? 'cover' : 'contain'} sizes={sizes} />
+        <ContentImage src={update.cover} alt={update.title} fit={update.kind === 'food' ? 'cover' : 'contain'} sizes={sizes} />
       )}
     </article>
   )

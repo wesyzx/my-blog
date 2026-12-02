@@ -1,9 +1,15 @@
-.blog-create-title-setting .setting-item-control {
+.blog-create-title-setting .setting-item-control,
+.blog-create-say-body-setting .setting-item-control {
   flex: 1;
 }
 
-.blog-create-title-setting input[type='text'] {
+.blog-create-title-setting input[type='text'],
+.blog-create-say-body-setting textarea {
   width: 100%;
+}
+
+.blog-create-say-body-setting textarea {
+  min-height: 5em;
 }
 
 .blog-gallery-header-actions,

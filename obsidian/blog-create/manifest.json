@@ -1,7 +1,7 @@
 {
   "id": "blog-create",
   "name": "Blog Create",
-  "version": "1.7.0",
+  "version": "1.7.2",
   "minAppVersion": "1.4.0",
   "description": "Create blog notes and say drafts, and manage photos and videos in Obsidian.",
   "author": "wesyzx",

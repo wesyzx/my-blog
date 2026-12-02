@@ -36,6 +36,10 @@ const CONTENT_TYPES = {
     template: '相册模板.md',
     icon: 'image',
   },
+  say: {
+    label: '说说',
+    folder: 'say',
+  },
 }
 
 function localDate() {
@@ -76,7 +80,15 @@ function noteMedia(source) {
   return matches.map((item) => ({ ...item, kind: item.kind || (/\.(mp4|mov|m4v|webm|ogv)(?:[?#]|$)/i.test(item.src) ? 'video' : 'image') }))
 }
 
-function fillFrontmatter(source, title) {
+function sayDraftFileName(body) {
+  const prose = body.replace(/%%[\s\S]*?(?:%%|$)/g, '')
+  const text = noteMedia(prose).reduce((value, { embed }) => value.replace(embed, ''), prose)
+  const [paragraph] = text.trim().split(/\r?\n(?:[ \t]*\r?\n)+/, 1)
+  const excerpt = Array.from(paragraph.replace(/\s+/g, ' ')).slice(0, 24).join('')
+  return safeFileName(excerpt) || '图片说说'
+}
+
+function fillFrontmatter(source, title, date) {
   const match = source.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)
   if (!match) {
     throw new Error('模板缺少 YAML frontmatter')
@@ -84,10 +96,10 @@ function fillFrontmatter(source, title) {
 
   let frontmatter = match[1]
   const titleLine = `title: ${JSON.stringify(title)}`
-  const dateLine = `date: "${localDate()}"`
+  const dateLine = `date: "${date}"`
 
   frontmatter = /^title:.*$/m.test(frontmatter)
-    ? frontmatter.replace(/^title:.*$/m, titleLine)
+    ? frontmatter.replace(/^title:.*$/m, () => titleLine)
     : `${titleLine}\n${frontmatter}`
   frontmatter = /^date:.*$/m.test(frontmatter)
     ? frontmatter.replace(/^date:.*$/m, dateLine)
@@ -103,19 +115,22 @@ class TitleModal extends Modal {
     this.config = CONTENT_TYPES[type]
     this.onCreate = onCreate
     this.title = ''
+    this.body = ''
     this.submitting = false
   }
 
   onOpen() {
     const { contentEl } = this
+    const isSay = this.type === 'say'
     contentEl.createEl('h2', { text: `新建${this.config.label}` })
     contentEl.createEl('p', {
-      text: `将创建到 Blog/${this.config.folder}/，并自动填写今天的日期。`,
+      text: isSay ? '也可以直接创建草稿，再输入正文或粘贴图片。' :
+        `将创建到 Blog/${this.config.folder}/，并自动填写今天的日期。`,
       cls: 'setting-item-description',
     })
 
     const setting = new Setting(contentEl)
-      .setName('标题')
+      .setName(isSay ? '标题（选填）' : '标题')
       .addText((text) => {
         this.titleInput = text.inputEl
         text.setPlaceholder(`输入${this.config.label}标题`)
@@ -125,6 +140,17 @@ class TitleModal extends Modal {
       })
 
     setting.settingEl.addClass('blog-create-title-setting')
+
+    if (isSay) {
+      const bodySetting = new Setting(contentEl)
+        .setName('正文（选填）')
+        .addTextArea((text) => {
+          this.bodyInput = text.inputEl
+          text.setPlaceholder('标题留空时，用首段文字命名')
+          text.onChange((value) => { this.body = value })
+        })
+      bodySetting.settingEl.addClass('blog-create-say-body-setting')
+    }
 
     new Setting(contentEl)
       .addButton((button) => {
@@ -140,19 +166,19 @@ class TitleModal extends Modal {
       })
 
     contentEl.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.isComposing) {
+      if (event.key === 'Enter' && !event.isComposing && event.target !== this.bodyInput) {
         event.preventDefault()
         this.submit()
       }
     })
 
-    window.setTimeout(() => this.titleInput?.focus(), 0)
+    window.setTimeout(() => (this.bodyInput || this.titleInput)?.focus(), 0)
   }
 
   async submit() {
     if (this.submitting) return
     const title = this.title.trim()
-    if (!title) {
+    if (!title && this.type !== 'say') {
       new Notice('请先填写标题')
       this.titleInput?.focus()
       return
@@ -160,8 +186,12 @@ class TitleModal extends Modal {
 
     this.submitting = true
     try {
-      await this.onCreate(title)
+      const editor = await this.onCreate(title, this.body)
       this.close()
+      if (editor) {
+        editor.setCursor(editor.lastLine(), 0)
+        editor.focus()
+      }
     } catch (error) {
       console.error('Blog Create:', error)
       new Notice(`创建失败：${error.message}`)
@@ -589,17 +619,12 @@ module.exports = class BlogCreatePlugin extends Plugin {
       this.openCreate('gallery')
     })
     this.addRibbonIcon('message-square-plus', '新建说说', () => {
-      void this.createSay()
+      this.openCreate('say')
     })
     this.addRibbonIcon('images', '管理相册与视频', () => {
       this.openGalleryManager()
     })
 
-    this.addCommand({
-      id: 'new-say',
-      name: '新建说说',
-      callback: () => this.createSay(),
-    })
     this.addCommand({
       id: 'manage-gallery-albums',
       name: '管理相册与视频',
@@ -646,30 +671,7 @@ module.exports = class BlogCreatePlugin extends Plugin {
   }
 
   openCreate(type) {
-    new TitleModal(this.app, type, (title) => this.createNote(type, title)).open()
-  }
-
-  async createSay() {
-    try {
-      const bytes = crypto.getRandomValues(new Uint8Array(16))
-      const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-      const date = localDate()
-      for (const folder of ['Blog', 'Blog/say']) {
-        if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder)
-      }
-      const source = sayTemplate.replace(/^id: .*$/m, 'id: "' + id + '"')
-        .replace(/^date: .*$/m, 'date: "' + date + '"')
-      const file = await this.app.vault.create('Blog/say/' + date + '-' + id + '.md', source)
-      const leaf = this.app.workspace.getLeaf(false)
-      await leaf.openFile(file, { active: true, state: { mode: 'source' } })
-      if (leaf.view instanceof MarkdownView) {
-        const editor = leaf.view.editor
-        editor.setCursor(editor.lastLine(), 0)
-        editor.focus()
-      }
-    } catch {
-      new Notice('无法新建说说，请检查 Blog/say 文件夹。')
-    }
+    new TitleModal(this.app, type, (title, body) => this.createNote(type, title, body)).open()
   }
 
   openGalleryManager() {
@@ -812,14 +814,22 @@ module.exports = class BlogCreatePlugin extends Plugin {
     }
   }
 
-  async createNote(type, title) {
+  async createNote(type, title, body = '') {
     const config = CONTENT_TYPES[type]
-    const fileName = safeFileName(title)
+    const isSay = type === 'say'
+    const fileName = isSay && !title ? sayDraftFileName(body) : safeFileName(title)
     if (!fileName) throw new Error('标题无法用作文件名')
 
-    const templatePath = normalizePath(`Blog/templates/${config.template}`)
-    const template = await this.app.vault.adapter.read(templatePath)
-    let content = fillFrontmatter(template, title)
+    const template = isSay ? sayTemplate : await this.app.vault.adapter.read(normalizePath(`Blog/templates/${config.template}`))
+    const date = localDate()
+    let content = fillFrontmatter(template, title, date)
+    if (isSay) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16))
+      const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+      content = content.replace(/^id:.*$/m, `id: "${id}"`)
+      if (body.trim()) content += `\n${body.trimEnd()}\n`
+      if (!this.app.vault.getAbstractFileByPath('Blog')) await this.app.vault.createFolder('Blog')
+    }
     if (type === 'gallery') content = content.replace(/^---\r?\n/, `---\nmanagedBy: ${MANAGED_BY}\n`)
 
     const folder = normalizePath(`Blog/${config.folder}`)
@@ -827,7 +837,8 @@ module.exports = class BlogCreatePlugin extends Plugin {
       await this.app.vault.createFolder(folder)
     }
 
-    const basePath = normalizePath(`${folder}/${fileName}`)
+    const baseName = isSay ? `${date} ${fileName}` : fileName
+    const basePath = normalizePath(`${folder}/${baseName}`)
     let notePath = `${basePath}.md`
     let suffix = 2
     while (this.app.vault.getAbstractFileByPath(notePath)) {
@@ -835,7 +846,9 @@ module.exports = class BlogCreatePlugin extends Plugin {
     }
 
     const file = await this.app.vault.create(notePath, content)
-    await this.app.workspace.getLeaf(false).openFile(file)
+    const leaf = this.app.workspace.getLeaf(false)
+    await leaf.openFile(file, isSay ? { active: true, state: { mode: 'source' } } : undefined)
     new Notice(`已创建${config.label}：${file.basename}`)
+    if (isSay && leaf.view instanceof MarkdownView) return leaf.view.editor
   }
 }

@@ -3,9 +3,11 @@
 Obsidian 是博客相册、照片和视频的主要管理入口。左侧工具栏提供新建博文、新建美食、
 新建相册、管理相册与视频，以及「新建说说」。
 
-新建说说直接打开 `Blog/say/` 下的草稿。手机可把 `Blog Create: 新建说说`
-设为下拉快捷动作。填写正文和图片后勾选 `published`，保留笔记中的 `id` 即可
-在改名后继续使用原链接。上线与使用见仓库的 `docs/say.md`。
+「新建说说」可以选填标题和初始正文。文件以「日期 标题」或「日期 首段摘录」命名。
+也可以直接点「创建」，打开「日期 图片说说」草稿后贴图或继续写。同日同名依次加 ` 2`、` 3`。
+手机可把 `Blog Create: 新建说说` 设为下拉快捷动作。
+写完后勾选 `published`。笔记可在 Obsidian 里手动改名，保留原 `id` 即可
+继续使用原链接。上线、使用和旧链接迁移见仓库的 `docs/say.md`。
 
 ## 使用
 
@@ -56,8 +58,8 @@ GitHub 一起保存，但不会作为页面发布。**保留此记录**；
 
 ## 安装
 
-先运行 `node obsidian/blog-create/build.mjs`（开发依赖 esbuild），
-再复制 `artifacts/blog-create/` 中打包后的 `main.js`、`manifest.json`
+先运行 `BLOG_CREATE_BUILD_DIR=build/blog-create npm run obsidian:plugin-build`（开发依赖 esbuild），
+再复制 `build/blog-create/` 中打包后的 `main.js`、`manifest.json`
 和 `styles.css` 到 `<Vault>/.obsidian/plugins/blog-create/`，然后重新加载此插件。
 Obsidian 不解析源码中的相对模块，因此不能直接安装源码目录的 main.js。
 必须同时部署支持同步记录的阿里云 reader/publisher 与博客构建程序；

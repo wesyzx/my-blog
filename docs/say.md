@@ -4,17 +4,21 @@
 
 ## 在 Obsidian 里写
 
-1. 用 Blog Create 的「新建说说」创建草稿。可以只写文字、只贴图片，或按顺序混排。文件自动落在 `Blog/say/`，自带创建日期和唯一 `id`。
+1. 用 Blog Create 的「新建说说」打开弹窗。可选填标题或初始正文，也可直接点击「创建」进入编辑器。填写标题时，草稿命名为 `Blog/say/2026-12-02 冬日随记.md`。只填正文时，文件名使用首个文字段落的前 24 个字符。纯图片和空草稿使用「图片说说」，进入编辑器后可以贴图或继续写。同日同名依次加 ` 2`、` 3`。
 2. 将说说用到的图片存入 `Blog/attachments/`。可在「设置 → 文件与链接 → 新附件的默认位置」选择该目录，或单独移动说说图片并确认正文引用更新。支持 `![[照片.jpg]]` 和 `![照片](<../attachments/照片.jpg>)`。图片在附件子目录里时，使用带路径的引用。支持 JPEG、PNG、WebP、GIF、AVIF，单张上限 12 MiB。iPhone 的 HEIC 可先转换为 JPEG。
 3. 确认正文后勾选复选框类型的 `published`。YAML 必须是布尔值 `published: true`。保持 Obsidian 打开直到 LiveSync 完成上传。ECS 每隔约一分钟检查一次，并要求公开快照稳定 90 秒。正常情况下，LiveSync 完成后约 2–3 分钟可在博客看到。
 4. 编辑正文或改文件名时保留 `id`，原链接会继续可用。取消勾选、删除笔记或移出该目录会撤下。恢复原笔记、保留原 `id` 并重新勾选，可以恢复原链接。
 
 手工创建可复制 [说说模板](../obsidian/blog-create/templates/说说模板.md)。填写 `YYYY-MM-DD` 格式的 `date`，以及小写字母、数字、连字符组成的唯一 `id`。留空 `id` 时会按路径生成链接，改文件名会改变该链接。标题可以留空，正文保留换行及图片顺序，其他 Markdown 标记按普通文字展示。`%% … %%` 内的 Obsidian 注释不会公开。
 
+文件名在创建时确定。已有笔记和后续补写的草稿可在 Obsidian 文件树中逐条改名，保留原 `id` 和 `published` 属性。如果已发布笔记的 `id` 为空，先把现有单条链接 `/say/` 后的完整标识（包括 `note-`）填入 `id`，等同步后确认原链接可访问，再改文件名。
+
+公开列表和详情展示正文、图片和日期。详情的浏览器标题和分享卡片使用 `title` 或正文摘要。列表的「评论」跳到对应详情，每条说说按 `/say/<id>` 使用独立的 Artalk 评论区。
+
 ### 手机快捷创建
 
 1. 在仓库运行 `npm ci` 和 `BLOG_CREATE_BUILD_DIR=build/blog-create npm run obsidian:plugin-build`。复制该目录的 `main.js`、`manifest.json`、`styles.css` 到 Vault 的 `.obsidian/plugins/blog-create/`。升级保留原来的 `data.json`。通过现有 LiveSync Customization Sync 分发时，在手机上应用新版本，并在第三方插件中启用 **Blog Create**。
-2. 手机进入「设置 → 界面 → 配置移动端快捷操作」，选择 **Blog Create: 新建说说**。部分旧版设置页叫「工具栏」或「移动端」。之后从 Obsidian 顶部下拉即可新建草稿。也可以在移动工具栏添加该命令，或从命令面板运行。 [Obsidian 移动端设置](https://obsidian.md/help/settings)
+2. 手机进入「设置 → 界面 → 配置移动端快捷操作」，选择 **Blog Create: 新建说说**。部分旧版设置页叫「工具栏」或「移动端」。之后从 Obsidian 顶部下拉，点击「创建」即可打开草稿。也可以在移动工具栏添加该命令，或从命令面板运行。 [Obsidian 移动端设置](https://obsidian.md/help/settings)
 
 ## 一次性上线配置
 

@@ -556,8 +556,17 @@ button { font: inherit; }
 
 .stream-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .stream-meta > span { flex-shrink: 0; color: var(--color-text-muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; }
-.say-body p, .stream-say .item-subtitle { white-space: pre-wrap; overflow-wrap: anywhere; }
-.say-body img { display: block; margin: 0.75em 0; max-height: 680px; object-fit: contain; }
+.say-list > .say-item { padding: 22px 0; }
+.say-list > .say-item:first-child { padding-top: 0; }
+.say-list > .say-item + .say-item { border-top: 1px solid var(--color-border-hairline); }
+.say-body p, .say-preview { margin: 0; color: var(--color-text-secondary); font-size: 1.0625rem; font-weight: 400; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.say-body img { display: block; margin: 0; max-height: 680px; object-fit: contain; }
+.say-body > :is(p, img) + :is(p, img), .say-preview + .say-body { margin-top: 12px; }
+.say-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-top: 12px; color: var(--color-text-muted); font-size: .8125rem; }
+.say-meta a, .stream-say .say-preview a { color: inherit; }
+.say-meta a { display: inline-flex; align-items: center; min-height: 24px; text-decoration: underline; text-decoration-color: var(--color-border-subtle); text-underline-offset: .22em; }
+.say-meta a:hover, .stream-say .say-preview a:hover { color: var(--color-accent); text-decoration: underline; text-underline-offset: .22em; }
+.say-comments { scroll-margin-top: 84px; }
 .home-stream .gallery-mosaic { margin-top: 18px; }
 
 /* 参考站侧栏是一组连续链接，而不是后台式分组菜单。 */

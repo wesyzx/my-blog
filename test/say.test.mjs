@@ -90,6 +90,17 @@ test('edits and renames retain explicit IDs; a complete export can withdraw the 
   assert.deepEqual(await build([anchor, note(notePath, '', { deleted: true })]), snapshotOf([]))
 })
 
+test('a legacy path-derived link survives a rename once its current ID is saved in frontmatter', async (t) => {
+  const { build } = await fixture(t)
+  const fields = 'title: 冬日随记\ndate: 2026-12-02'
+  const before = await build([anchor, note(notePath, source('同一篇说说', 'true', fields))])
+  const [entry] = before.entries
+  assert.match(entry.id, /^note-[a-f0-9]{32}$/)
+  const pinned = source('同一篇说说', 'true', `${fields}\nid: "${entry.id}"`)
+  assert.deepEqual(await build([anchor, note(notePath, pinned)]), before)
+  assert.deepEqual(await build([anchor, note('Blog/say/2026-12-02 冬日随记.md', pinned)]), before)
+})
+
 test('incomplete or conflicting exports fail before an empty or partial snapshot can be returned', async (t) => {
   const { build } = await fixture(t)
   await assert.rejects(build([]), /existing Blog/)

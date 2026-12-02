@@ -15,7 +15,7 @@ async function listen(server) {
   return server.address().port
 }
 
-test('production pages read publication, edits and withdrawal at request time', { timeout: 30_000 }, async (t) => {
+test('production say pages prioritize the body and isolate comments across live edits and withdrawal', { timeout: 30_000 }, async (t) => {
   const token = crypto.randomUUID()
   const env = { SAY_BUCKET: memoryBucket(), SAY_PUBLISH_TOKEN: token }
   let workerUnavailable = false
@@ -63,11 +63,16 @@ test('production pages read publication, edits and withdrawal at request time', 
     id: 'smoke-say', title: '测试说说', date: '2099-01-01',
     parts: [{ text: '初次发布 <em>纯文本</em>' }, { image: sha256(png), alt: '原图' }],
   }
-  const first = snapshotOf([entry])
+  const imageOnly = {
+    id: 'smoke-image', title: '', date: '2099-01-02',
+    parts: [{ image: sha256(png), alt: '只有一张图' }],
+  }
+  const first = snapshotOf([imageOnly, entry])
   assert.equal((await put('/v1/snapshot', JSON.stringify(first), { 'If-None-Match': '*' })).status, 200)
   const home = await page('/')
   const list = await page('/say')
   const detail = await page('/say/smoke-say')
+  const imageDetail = await page('/say/smoke-image')
   for (const result of [home, list, detail]) {
     assert.equal(result.status, 200)
     assert.match(result.headers.get('cache-control'), /no-store/)
@@ -76,11 +81,34 @@ test('production pages read publication, edits and withdrawal at request time', 
     assert.doesNotMatch(result.html, /<em>纯文本<\/em>/)
   }
   assert.match(home.html, /href="\/say"/)
-  assert.match(list.html, /href="\/say\/smoke-say"/)
+  assert.match(home.html, /class="say-preview"><a href="\/say\/smoke-say">初次发布/)
+  assert.match(home.html, /class="say-preview"><a href="\/say\/smoke-image">查看图片说说/)
+  assert.doesNotMatch(home.html, /测试说说/)
+  assert.match(home.html, /class="item stream-item stream-post"/)
+  assert.match(list.html, /<a(?=[^>]*href="\/say\/smoke-say")(?=[^>]*aria-label="2099年1月1日 · 查看说说 · 初次发布)[^>]*><time dateTime="2099-01-01">2099年1月1日<\/time>/i)
+  assert.match(list.html, /href="\/say\/smoke-say#comments"/)
+  assert.match(list.html, /href="\/say\/smoke-image#comments"/)
+  assert.doesNotMatch(list.html, /测试说说|artalk-container/)
+  const textArticle = [...list.html.matchAll(/<article class="say-item">([\s\S]*?)<\/article>/g)]
+    .find((match) => match[1].includes('初次发布'))?.[1]
+  assert.ok(textArticle?.startsWith('<div class="prose say-body"'))
+  assert.match(detail.html, /<h1 class="sr-only">说说<\/h1>/)
+  assert.doesNotMatch(detail.html, /<h1[^>]*>测试说说/)
+  assert.match(detail.html, /<title>测试说说 \| 轨道之外<\/title>/)
+  assert.match(detail.html, /property="og:title" content="测试说说"/)
+  assert.match(detail.html, /id="comments" class="comments-section say-comments"/)
+  const commentKey = (html) => html.replaceAll('\\"', '"').match(/"pageKey":"([^"]+)"/)?.[1]
+  assert.equal(commentKey(detail.html), '/say/smoke-say')
+  assert.equal(commentKey(imageDetail.html), '/say/smoke-image')
+  assert.match(imageDetail.html, /alt="只有一张图"/)
+  assert.match(imageDetail.html, /2099年1月2日/)
+  assert.equal(detail.html.match(/class="artalk-container"/g)?.length, 1)
   assert.equal((await fetch(workerOrigin + media)).status, 200)
-  const edited = snapshotOf([{ ...entry, parts: [{ text: '立即可见的改动' }] }])
+  const edited = snapshotOf([{ ...entry, title: '编辑后的标题', parts: [{ text: '立即可见的改动' }] }])
   assert.equal((await put('/v1/snapshot', JSON.stringify(edited), { 'If-Match': `"${first.revision}"` })).status, 200)
-  assert.match((await page('/say/smoke-say')).html, /立即可见的改动/)
+  const editedPage = await page('/say/smoke-say')
+  assert.match(editedPage.html, /立即可见的改动/)
+  assert.equal(commentKey(editedPage.html), commentKey(detail.html))
   assert.equal((await fetch(workerOrigin + media)).status, 404)
   const empty = snapshotOf([])
   assert.equal((await put('/v1/snapshot', JSON.stringify(empty), { 'If-Match': `"${edited.revision}"` })).status, 200)

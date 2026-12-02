@@ -3,7 +3,7 @@ import { getAllPosts } from '@/lib/posts'
 import { getAllFoodPosts } from '@/lib/food'
 import { getAllGalleryItems, type GalleryMeta } from '@/lib/gallery'
 import { isSectionVisible } from '@/lib/site-visibility'
-import { getSayData, sayExcerpt, sayImageUrl } from '@/lib/say'
+import { getSayData, sayExcerpt, sayHref, sayImageUrl } from '@/lib/say'
 
 export interface SiteUpdate {
   id: string
@@ -60,12 +60,11 @@ export function getAllSiteUpdates(say?: Awaited<ReturnType<typeof getSayData>>):
       return {
         id: `say-${entry.id}`,
         kind: 'say',
-        title: entry.title || excerpt || '看图片',
-        detail: entry.title ? excerpt : undefined,
+        title: excerpt || '查看图片说说',
         cover: image && 'image' in image ? sayImageUrl(say.origin, image.image) : undefined,
         coverAlt: image && 'alt' in image ? image.alt : undefined,
         date: entry.date,
-        href: `/say/${entry.id}`,
+        href: sayHref(entry.id),
       }
     }) ?? []),
   ].sort((a, b) => dateValue(b.date) - dateValue(a.date))

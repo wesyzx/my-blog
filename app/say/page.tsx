@@ -13,7 +13,7 @@ export default async function SayPage() {
       <PageHeader title="说说" />
       {data?.entries.length ? (
         <div className="say-list">
-          {data.entries.map((entry) => <SayItem entry={entry} origin={data.origin} key={entry.id} />)}
+          {data.entries.map((entry) => <SayItem entry={entry} key={entry.id} />)}
         </div>
       ) : <div className="empty-state">{data ? '还没有说说。' : '暂时无法加载说说。'}</div>}
     </div>

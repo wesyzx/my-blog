@@ -21,8 +21,25 @@ async function listen(server) {
 test('production say pages prioritize the body and isolate comments across live edits and withdrawal', { timeout: 30_000 }, async (t) => {
   const token = crypto.randomUUID()
   const env = { SAY_BUCKET: memoryBucket(), SAY_PUBLISH_TOKEN: token }
+  const media = `/v1/media/${sha256(png)}`
+  const siteMedia = `/say/media/${sha256(png)}`
+  const mediaRequests = []
+  let redirectHits = 0
+  let mediaResponse
   let workerUnavailable = false
   const api = createServer(async (request, response) => {
+    if (request.url === '/redirect-trap') {
+      redirectHits++
+      response.writeHead(200, { 'Content-Type': 'image/png' }).end(png)
+      return
+    }
+    if (request.url?.startsWith('/v1/media/')) {
+      mediaRequests.push({ path: request.url, cookie: request.headers.cookie, authorization: request.headers.authorization })
+      if (mediaResponse) {
+        mediaResponse(response)
+        return
+      }
+    }
     if (workerUnavailable) {
       response.writeHead(503).end()
       return
@@ -60,7 +77,6 @@ test('production say pages prioritize the body and isolate comments across live 
   const put = (pathname, body, precondition) => worker.fetch(new Request(workerOrigin + pathname, {
     method: 'PUT', body, headers: { Authorization: `Bearer ${token}`, ...precondition },
   }), env)
-  const media = `/v1/media/${sha256(png)}`
   assert.equal((await put(media, png)).status, 200)
   const entry = {
     id: 'smoke-say', title: '测试说说', date: '2099-01-01',
@@ -80,7 +96,9 @@ test('production say pages prioritize the body and isolate comments across live 
     assert.equal(result.status, 200)
     assert.match(result.headers.get('cache-control'), /no-store/)
     assert.match(result.html, /初次发布/)
-    assert.match(result.html, /data-lightbox-src="http:\/\/127\.0\.0\.1:/)
+    assert.ok(result.html.includes(`src="${siteMedia}"`))
+    assert.ok(result.html.includes(`data-lightbox-src="${siteMedia}"`))
+    assert.ok(!result.html.includes(workerOrigin))
     assert.doesNotMatch(result.html, /<em>纯文本<\/em>/)
   }
   assert.match(home.html, /href="\/say"/)
@@ -115,6 +133,8 @@ test('production say pages prioritize the body and isolate comments across live 
   assert.doesNotMatch(detail.html, /<h1[^>]*>测试说说/)
   assert.match(detail.html, /<title>测试说说 \| 轨道之外<\/title>/)
   assert.match(detail.html, /property="og:title" content="测试说说"/)
+  assert.ok(detail.html.includes(`property="og:image" content="https://guanyan.me${siteMedia}"`))
+  assert.ok(detail.html.includes(`name="twitter:image" content="https://guanyan.me${siteMedia}"`))
   assert.match(detail.html, /id="comments" class="comments-section say-comments"/)
   const commentKey = (html) => html.replaceAll('\\"', '"').match(/"pageKey":"([^"]+)"/)?.[1]
   assert.equal(commentKey(detail.html), '/say/smoke-say')
@@ -122,13 +142,36 @@ test('production say pages prioritize the body and isolate comments across live 
   assert.match(imageDetail.html, /alt="只有一张图"/)
   assert.match(imageDetail.html, /2099年1月2日/)
   assert.equal(detail.html.match(/class="artalk-container"/g)?.length, 1)
-  assert.equal((await fetch(workerOrigin + media)).status, 200)
+  assert.equal((await page('/say/media/invalid')).status, 404)
+  assert.equal((await page(`/say/media/${sha256(png)}%0A`)).status, 404)
+  assert.deepEqual(mediaRequests, [])
+  const picture = await fetch(blog + siteMedia + '?url=http://example.test/image.png', {
+    headers: { Cookie: 'test=1', Authorization: 'Bearer fixture' },
+  })
+  assert.equal(picture.status, 200)
+  assert.equal(picture.headers.get('content-type'), 'image/png')
+  assert.equal(picture.headers.get('content-length'), String(png.length))
+  assert.equal(picture.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(Buffer.from(await picture.arrayBuffer()), png)
+  assert.deepEqual(mediaRequests, [{ path: media, cookie: undefined, authorization: undefined }])
+  mediaResponse = (response) => response.writeHead(302, { Location: '/redirect-trap' }).end()
+  const redirect = await page(siteMedia)
+  assert.equal(redirect.status, 502)
+  assert.equal(redirect.headers.get('location'), null)
+  assert.equal(redirect.headers.get('cache-control'), 'no-store')
+  assert.equal(redirectHits, 0)
+  mediaResponse = (response) => response.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end('<svg/>')
+  assert.equal((await page(siteMedia)).status, 502)
+  mediaResponse = undefined
+  assert.deepEqual(Buffer.from(await (await fetch(blog + siteMedia)).arrayBuffer()), png)
   const edited = snapshotOf([{ ...entry, title: '编辑后的标题', parts: [{ text: '立即可见的改动' }] }])
   assert.equal((await put('/v1/snapshot', JSON.stringify(edited), { 'If-Match': `"${first.revision}"` })).status, 200)
   const editedPage = await page('/say/smoke-say')
   assert.match(editedPage.html, /立即可见的改动/)
   assert.equal(commentKey(editedPage.html), commentKey(detail.html))
-  assert.equal((await fetch(workerOrigin + media)).status, 404)
+  const withdrawn = await page(siteMedia)
+  assert.equal(withdrawn.status, 404)
+  assert.equal(withdrawn.headers.get('cache-control'), 'no-store')
   const empty = snapshotOf([])
   assert.equal((await put('/v1/snapshot', JSON.stringify(empty), { 'If-Match': `"${edited.revision}"` })).status, 200)
   assert.match((await page('/say')).html, /还没有说说/)

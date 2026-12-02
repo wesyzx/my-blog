@@ -6,9 +6,8 @@ import { formatSayDate, SAY_COMMENTS_ANCHOR, sayHref, sayLabel } from '@/lib/say
 import type { SayEntry } from '@/lib/say-contract.mjs'
 import { AUTHOR_NAME } from '@/lib/site-branding'
 
-export default function SayItem({ entry, origin, detail = false }: {
+export default function SayItem({ entry, detail = false }: {
   entry: SayEntry
-  origin: string
   detail?: boolean
 }) {
   const href = sayHref(entry.id)
@@ -21,7 +20,7 @@ export default function SayItem({ entry, origin, detail = false }: {
         <span className="say-author-name">{AUTHOR_NAME}</span>
         <time className="say-date" dateTime={entry.date}>{date}</time>
       </header>
-      <SayBody entry={entry} origin={origin} />
+      <SayBody entry={entry} />
       <footer className="say-actions">
         <Link
           className="say-comment-link"

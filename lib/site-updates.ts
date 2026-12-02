@@ -61,7 +61,7 @@ export function getAllSiteUpdates(say?: Awaited<ReturnType<typeof getSayData>>):
         id: `say-${entry.id}`,
         kind: 'say',
         title: excerpt || '查看图片说说',
-        cover: image && 'image' in image ? sayImageUrl(say.origin, image.image) : undefined,
+        cover: image && 'image' in image ? sayImageUrl(image.image) : undefined,
         coverAlt: image && 'alt' in image ? image.alt : undefined,
         date: entry.date,
         href: sayHref(entry.id),

@@ -1,6 +1,6 @@
 import 'server-only'
 import { cache } from 'react'
-import { SAY_MEDIA_PATH, SAY_SNAPSHOT_PATH, parseSaySnapshot, type SayEntry } from './say-contract.mjs'
+import { SAY_SNAPSHOT_PATH, parseSaySnapshot, type SayEntry } from './say-contract.mjs'
 
 export const SAY_COMMENTS_ANCHOR = 'comments'
 
@@ -14,26 +14,36 @@ export function sayHref(id: string) {
   return `/say/${id}`
 }
 
-export const getSayData = cache(async () => {
+export function getSayOrigin() {
   const configured = process.env.SAY_API_URL ?? (process.env.NODE_ENV === 'production' ? 'https://say.215320.xyz' : undefined)
   if (!configured) return null
   try {
     const endpoint = new URL(configured)
     const loopback = endpoint.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname)
     if ((!loopback && endpoint.protocol !== 'https:') || endpoint.username || endpoint.password) return null
-    const response = await fetch(new URL(SAY_SNAPSHOT_PATH, endpoint.origin), {
+    return endpoint.origin
+  } catch {
+    return null
+  }
+}
+
+export const getSayData = cache(async () => {
+  const origin = getSayOrigin()
+  if (!origin) return null
+  try {
+    const response = await fetch(new URL(SAY_SNAPSHOT_PATH, origin), {
       cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(3_000),
     })
     if (!response.ok) return null
     const snapshot = parseSaySnapshot(await response.json())
-    return snapshot ? { entries: snapshot.entries, origin: endpoint.origin } : null
+    return snapshot ? { entries: snapshot.entries } : null
   } catch {
     return null
   }
 })
 
-export function sayImageUrl(origin: string, id: string) {
-  return new URL(`${SAY_MEDIA_PATH}${id}`, origin).href
+export function sayImageUrl(id: string) {
+  return `/say/media/${id}`
 }
 
 export function sayExcerpt(entry: SayEntry) {

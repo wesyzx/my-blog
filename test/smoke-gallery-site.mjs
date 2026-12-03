@@ -36,7 +36,7 @@ test('one build serves gallery publication and withdrawal from the live manifest
   await new Promise((resolve) => portProbe.close(resolve))
   const site = `http://127.0.0.1:${port}`
   const next = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
-    env: { ...process.env, POSTS_API_URL: '', SAY_API_URL: '', GALLERY_LIVE_READ: '1', GALLERY_MANIFEST_URL: `http://127.0.0.1:${manifestPort}/manifest` },
+    env: { ...process.env, POSTS_API_URL: '', SAY_API_URL: '', GALLERY_LIVE_READ: '1', GALLERY_LIVE_MANIFEST_URL: `http://127.0.0.1:${manifestPort}/manifest` },
     stdio: 'ignore',
   })
   t.after(() => next.kill())

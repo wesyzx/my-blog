@@ -5,7 +5,10 @@ import { liveGallery } from './gallery-live.mjs'
 import { readLimited } from './read-limited.mjs'
 import { decodeRouteSlug } from './slug'
 
-const MANIFEST_URL = 'https://img.215320.xyz/webp/gallery-manifest'
+const MANIFEST_URLS = [
+  'https://img.guanyan.me/webp/gallery-manifest',
+  'https://img.215320.xyz/webp/gallery-manifest',
+]
 const GALLERY_MAX_BYTES = 8 * 1024 * 1024
 const GALLERY_FRESH_MS = 15_000
 
@@ -60,23 +63,31 @@ export const getAllGalleryItems = cache(async (): Promise<GalleryItem[]> => {
 
   // A failed fetch must never show previously withdrawn Worker albums.
   const local = bundled.filter((album) => album.source !== 'r2')
+  const override = process.env.GALLERY_LIVE_MANIFEST_URL
+  const urls = override ? [override] : MANIFEST_URLS
+  const deadline = AbortSignal.timeout(3500)
+  const otherRequests = new AbortController()
+  const signal = AbortSignal.any([deadline, otherRequests.signal])
   try {
-    const response = await fetch(process.env.GALLERY_MANIFEST_URL || MANIFEST_URL, {
-      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(2500),
-      headers: { Accept: 'application/json' },
-    })
-    if (!response.ok) {
-      await response.body?.cancel()
-      return local
-    }
-    const bytes = await readLimited(response, GALLERY_MAX_BYTES)
-    if (!bytes) return local
-    const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-    const items = await liveGallery(local, galleryConfig.managedIds, manifest) as GalleryItem[]
+    const items = await Promise.any(urls.map(async (url) => {
+      const response = await fetch(url, {
+        cache: 'no-store', redirect: 'error', signal, headers: { Accept: 'application/json' },
+      })
+      if (!response.ok) {
+        await response.body?.cancel()
+        throw new Error(`Gallery manifest HTTP ${response.status}`)
+      }
+      const bytes = await readLimited(response, GALLERY_MAX_BYTES)
+      if (!bytes) throw new Error('Gallery manifest body is unavailable')
+      const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+      return await liveGallery(local, galleryConfig.managedIds, manifest) as GalleryItem[]
+    }))
     fresh = { items, expires: Date.now() + GALLERY_FRESH_MS }
     return items
   } catch {
     return local
+  } finally {
+    otherRequests.abort()
   }
 })
 

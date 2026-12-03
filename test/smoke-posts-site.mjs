@@ -21,8 +21,10 @@ test('all six post surfaces and attachments update without rebuilding the Next s
   const env = { POSTS_BUCKET: memoryBucket(), POSTS_PUBLISH_TOKEN: secret }
   const build = await readFile('.next/BUILD_ID', 'utf8')
   let unavailable = false
+  let snapshotGate
   const api = createServer(async (request, response) => {
     if (unavailable) return response.writeHead(503).end()
+    if (request.url === '/v1/snapshot' && snapshotGate) await snapshotGate
     const result = await worker.fetch(new Request(new URL(request.url, 'http://localhost')), env)
     response.writeHead(result.status, Object.fromEntries(result.headers))
     if (result.body) Readable.fromWeb(result.body).pipe(response)
@@ -84,6 +86,36 @@ test('all six post surfaces and attachments update without rebuilding the Next s
   }
   await commit(first)
   const detail = `/posts/${encodeURIComponent(article.slug)}`
+  let releaseSnapshot
+  snapshotGate = new Promise((resolve) => { releaseSnapshot = resolve })
+  const controller = new AbortController()
+  try {
+    const home = await fetch(site, {
+      headers: { 'User-Agent': 'Mozilla/5.0 Chrome/140.0 Safari/537.36' },
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(2_500)]),
+    })
+    assert.equal(home.status, 200)
+    const reader = home.body.getReader()
+    const decoder = new TextDecoder()
+    let shell = ''
+    while (!shell.includes('正在加载最近动态…')) {
+      const { value, done } = await reader.read()
+      assert.equal(done, false, 'home closed before sending its loading state')
+      shell += decoder.decode(value, { stream: true })
+    }
+    assert.match(shell, /<h1 id="home-updates-title"[^>]*>最近更新<\/h1>/)
+    assert.ok(!shell.includes(detail))
+    releaseSnapshot()
+    let html = shell
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+      html += decoder.decode(chunk.value, { stream: true })
+    }
+    assert.ok(html.includes(detail), 'the published article arrives after the home shell')
+  } finally {
+    snapshotGate = undefined
+    releaseSnapshot()
+    controller.abort()
+  }
   const surfaces = ['/', '/posts?category=' + encodeURIComponent(article.category), detail, '/rss.xml', '/sitemap.xml', '/archive']
   const pages = await Promise.all(surfaces.map(read))
   for (const [index, page] of pages.entries()) {

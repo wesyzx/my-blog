@@ -537,6 +537,12 @@ button { font: inherit; }
 }
 
 .home-masthead { margin-bottom: 32px; padding-bottom: 28px; border-bottom: 1px solid var(--gray-a4); }
+.home-updates-loading {
+  min-block-size: 15rem;
+  padding-block: 24px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
 
 .home-stream > * + * { border-top: 1px solid var(--gray-a3); }
 .home-stream .item:first-of-type { padding-top: 0; }

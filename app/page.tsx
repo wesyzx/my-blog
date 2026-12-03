@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import ArchiveHeatmap from '@/components/ArchiveHeatmap'
 import ContentStream from '@/components/ContentStream'
 import OrbitHero from '@/components/OrbitHero'
@@ -15,7 +16,7 @@ export const metadata = createPageMetadata({
   path: '/',
 })
 
-export default async function Home() {
+async function HomeUpdates() {
   const [posts, say] = await Promise.all([getAllPosts(), getSayData()])
   const updates = getAllSiteUpdates(posts ?? [], say)
     .filter(({ kind }) => kind === 'post' || kind === 'say' || kind === 'gallery')
@@ -23,9 +24,8 @@ export default async function Home() {
   const latest = updates.slice(0, 16)
 
   return (
-    <div className="home-shell animate-fade-up">
+    <>
       <div className="home-masthead">
-        <OrbitHero />
         <ArchiveHeatmap updates={updates} variant="home" />
       </div>
       {latest.length > 0 ? (
@@ -33,6 +33,19 @@ export default async function Home() {
       ) : (
         <div className="empty-state">新的记录正在路上。</div>
       )}
+    </>
+  )
+}
+
+export default function Home() {
+  return (
+    <div className="home-shell animate-fade-up">
+      <OrbitHero />
+      <Suspense fallback={
+        <div className="home-updates-loading" role="status">正在加载最近动态…</div>
+      }>
+        <HomeUpdates />
+      </Suspense>
     </div>
   )
 }

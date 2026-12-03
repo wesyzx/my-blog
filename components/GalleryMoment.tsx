@@ -7,7 +7,15 @@ import { formatItemDate } from '@/lib/format'
 const PREVIEW_MEDIA_LIMIT = 7
 
 function previewMedia(album: GalleryMeta): GalleryMedia[] {
-  if (album.images.length > 0) return album.images.slice(0, PREVIEW_MEDIA_LIMIT)
+  if (album.images.length > 0) {
+    return album.images.slice(0, PREVIEW_MEDIA_LIMIT).map((media) => {
+      // This video predates poster metadata in the album export.
+      if (media.kind === 'video' && !media.poster && media.src.split(/[?#]/, 1)[0].endsWith('-4afc5922-cc1f-428b-b37a-dbf51609e075.mov')) {
+        return { ...media, poster: '/gallery/video-posters/welcome-to-the-world.webp' }
+      }
+      return media
+    })
+  }
   return album.cover ? [{ kind: 'image', src: album.cover, width: 1600, height: 1067 }] : []
 }
 
@@ -35,7 +43,7 @@ export default function GalleryMoment({ album, headingLevel = 'h2', dateHeader }
       {album.excerpt && <p className="moment-excerpt">{album.excerpt}</p>}
 
       {images.length > 0 && (
-        <GalleryMosaic images={images} title={album.title} />
+        <GalleryMosaic images={images} title={album.title} deferVideoLoad />
       )}
     </article>
   )

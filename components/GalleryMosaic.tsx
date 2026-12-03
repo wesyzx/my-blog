@@ -9,7 +9,11 @@ import { blogImageUrl } from '@/lib/blog-images.mjs'
 import type { GalleryMedia } from '@/lib/gallery'
 
 /** The last row fills its width; desktop and phone use four and two columns. */
-export default function GalleryMosaic({ images, title }: { images: GalleryMedia[]; title: string }) {
+export default function GalleryMosaic({ images, title, deferVideoLoad = false }: {
+  images: GalleryMedia[]
+  title: string
+  deferVideoLoad?: boolean
+}) {
   const imageCount = images.filter((media) => media.kind !== 'video').length
   const [videoRatios, setVideoRatios] = useState<Record<string, number>>({})
   const mediaKey = (media: GalleryMedia, index: number) => `${media.src}-${index}`
@@ -55,6 +59,7 @@ export default function GalleryMosaic({ images, title }: { images: GalleryMedia[
                 media={media}
                 title={title}
                 ordinal={index + 1}
+                deferLoad={deferVideoLoad}
                 onAspectRatio={(nextRatio) => syncVideoRatio(media, index, nextRatio)}
               />
             </div>

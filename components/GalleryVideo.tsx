@@ -33,11 +33,13 @@ export default function GalleryVideo({
   media,
   title,
   ordinal,
+  deferLoad,
   onAspectRatio,
 }: {
   media: GalleryVideoMedia
   title: string
   ordinal: number
+  deferLoad: boolean
   onAspectRatio: (ratio: number) => void
 }) {
   const shellRef = useRef<HTMLDivElement>(null)
@@ -73,7 +75,7 @@ export default function GalleryVideo({
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
-    if (!video.getAttribute('src')) video.src = source
+    if (!deferLoad && !video.getAttribute('src')) video.src = source
     const controller = createVideoSeekController(video)
     const audio = createVideoAudioController(video, {
       onMutedChange: setMuted,
@@ -88,7 +90,7 @@ export default function GalleryVideo({
       seekControllerRef.current = null
       audioControllerRef.current = null
     }
-  }, [source])
+  }, [deferLoad, source])
 
   const reportNaturalRatio = useCallback(() => {
     const video = videoRef.current
@@ -305,6 +307,7 @@ export default function GalleryVideo({
     const video = event.currentTarget
     setPlaying(!video.paused)
     if (!video.paused) setPreviewReady(true)
+    if (deferLoad && event.type === 'playing') setPlaybackStarted(true)
     audioControllerRef.current?.sync()
     setDuration(Number.isFinite(video.duration) ? video.duration : media.duration || 0)
     setCurrentTime(video.currentTime)
@@ -321,10 +324,14 @@ export default function GalleryVideo({
     if (video.paused) {
       if (!playbackStartedRef.current) {
         playbackStartedRef.current = true
-        setPlaybackStarted(true)
-        video.currentTime = 0
+        if (!deferLoad) {
+          setPlaybackStarted(true)
+          video.currentTime = 0
+        }
       }
       try {
+        // Assign the source and play in the same user gesture for inline mobile playback.
+        if (deferLoad && !video.getAttribute('src')) video.src = source
         await video.play()
       } catch {
         setPlaying(!video.paused)
@@ -423,11 +430,11 @@ export default function GalleryVideo({
       <video
         ref={videoRef}
         className="gallery-video-media"
-        src={source}
+        src={deferLoad ? undefined : source}
         crossOrigin="anonymous"
         playsInline
         muted={muted}
-        preload="metadata"
+        preload={deferLoad ? 'none' : 'metadata'}
         style={videoStyle}
         aria-label={`${title}，第 ${ordinal} 个视频`}
         onClick={togglePlayback}
@@ -438,15 +445,16 @@ export default function GalleryVideo({
         onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
       />
       {media.poster ? (
-        // A poster is already a fixed-size R2 asset and must share the video crop transform.
+        // The poster shares the video crop transform.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           className="gallery-video-preview"
           src={media.poster}
           alt=""
+          loading={deferLoad ? 'lazy' : undefined}
           style={videoStyle}
         />
-      ) : (
+      ) : !deferLoad && (
         <canvas
           ref={previewCanvasRef}
           className="gallery-video-preview"
@@ -454,7 +462,7 @@ export default function GalleryVideo({
           aria-hidden="true"
         />
       )}
-      {!media.poster && !previewReady && (
+      {!deferLoad && !media.poster && !previewReady && (
         <video
           ref={previewVideoRef}
           className="gallery-video-preview-source"

@@ -1,6 +1,10 @@
 {
   "name": "workouts",
   "main": "src/index.js",
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "workouts.215320.xyz", "custom_domain": true }
+  ],
   "compatibility_date": "2026-09-16",
   "compatibility_flags": ["nodejs_compat"],
   "observability": {

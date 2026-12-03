@@ -55,3 +55,9 @@ test('drops malformed route records without discarding valid routes', () => {
 test('rejects route snapshots with an incompatible schema version', () => {
   assert.equal(normalizeRoutesData({ schemaVersion: 2, routes: [] }), null)
 })
+
+test('accepts empty routes but rejects missing or malformed route collections', () => {
+  assert.ok(normalizeRoutesData({ schemaVersion: 1, routes: [] }))
+  assert.equal(normalizeRoutesData({ schemaVersion: 1 }), null)
+  assert.equal(normalizeRoutesData({ schemaVersion: 1, routes: {} }), null)
+})

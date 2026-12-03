@@ -1,29 +1,122 @@
 import 'server-only'
-import { cache } from 'react'
-import { emptyWorkoutsData, normalizeWorkoutsData, type WorkoutsDataContract } from '@/lib/workouts-schema'
+import { normalizeRoutesData, normalizeWorkoutsData } from '@/lib/workouts-schema'
 
-export const getWorkoutsData = cache(async (): Promise<WorkoutsDataContract> => {
-  const url = process.env.WORKOUTS_API_URL
-  if (!url) {
-    console.warn('WORKOUTS_API_URL is not set, returning empty data')
-    return emptyWorkoutsData()
-  }
+const DEFAULT_ORIGIN = 'https://workouts.215320.xyz'
+const LEGACY_ORIGIN = 'https://workouts.wesyzx.workers.dev'
+const WORKOUTS_PATH = '/v1/workouts.json'
+const ROUTES_PATH = '/v1/routes.json'
+const UPSTREAM_TIMEOUT_MS = 5_000
+const FRESH_MS = 60_000
+const MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024
 
+type SnapshotResult<T> = { ok: true; data: T }
+  | { ok: false; status: 502 | 503 | 504; error: string }
+
+function configuredUrl(value: string, path: string): URL | null {
+  let url: URL
   try {
-    // Refresh frequently enough for a newly uploaded workout to appear promptly.
-    const res = await fetch(url, { next: { revalidate: 300 } })
-    if (!res.ok) {
-      console.warn(`Failed to fetch workouts data: ${res.status} ${res.statusText}`)
-      return emptyWorkoutsData()
-    }
-    const data = normalizeWorkoutsData(await res.json())
-    if (!data) {
-      console.warn('Invalid workouts data contract')
-      return emptyWorkoutsData()
-    }
-    return data
-  } catch (error) {
-    console.warn('Error fetching workouts data:', error)
-    return emptyWorkoutsData()
+    url = new URL(value === LEGACY_ORIGIN + path ? DEFAULT_ORIGIN + path : value)
+  } catch {
+    return null
   }
-})
+  if (url.username || url.password || url.hash) return null
+  // HTTP is only for local test and preview servers.
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  return url.protocol === 'https:' || (local && url.protocol === 'http:') ? url : null
+}
+
+function workoutsUrl() {
+  return configuredUrl(process.env.WORKOUTS_API_URL?.trim() || DEFAULT_ORIGIN + WORKOUTS_PATH, WORKOUTS_PATH)
+}
+
+function routesUrl() {
+  const override = process.env.WORKOUTS_ROUTES_API_URL?.trim()
+  if (override) return configuredUrl(override, ROUTES_PATH)
+
+  const workouts = workoutsUrl()
+  if (!workouts?.pathname.endsWith('/workouts.json') || workouts.search) return null
+  return new URL('routes.json', workouts)
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  if (response.status !== 200
+    || response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json'
+    || !response.body
+    || Number(response.headers.get('content-length')) > MAX_SNAPSHOT_BYTES) {
+    await response.body?.cancel()
+    throw new Error('Unexpected snapshot response')
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let text = ''
+  let bytes = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      bytes += value.byteLength
+      if (bytes > MAX_SNAPSHOT_BYTES) throw new Error('Snapshot too large')
+      text += decoder.decode(value, { stream: true })
+    }
+    return JSON.parse(text + decoder.decode())
+  } catch (error) {
+    await reader.cancel().catch(() => {})
+    throw error
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+function snapshotReader<T>(getUrl: () => URL | null, normalize: (payload: unknown) => T | null) {
+  // Cache validated successes and share in-flight reads within the runtime.
+  // Next's fetch cache would cache the raw 200 before schema validation.
+  let cached: { url: string; expires: number; result: Promise<SnapshotResult<T>> } | undefined
+
+  return async (): Promise<SnapshotResult<T>> => {
+    const url = getUrl()
+    if (!url) return { ok: false, status: 503, error: 'snapshot_not_configured' }
+    if (cached?.url === url.href && Date.now() < cached.expires) return cached.result
+
+    const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
+    const result = (async (): Promise<SnapshotResult<T>> => {
+      try {
+        const response = await fetch(url, {
+          cache: 'no-store',
+          credentials: 'omit',
+          headers: { accept: 'application/json' },
+          redirect: 'error',
+          signal,
+        })
+        const data = normalize(await readJson(response))
+        if (!data) throw new Error('Invalid snapshot contract')
+        return { ok: true, data }
+      } catch {
+        return signal.aborted
+          ? { ok: false, status: 504, error: 'snapshot_timeout' }
+          : { ok: false, status: 502, error: 'snapshot_unavailable' }
+      }
+    })()
+    const entry = { url: url.href, expires: Infinity, result }
+    cached = entry
+    const snapshot = await result
+    if (snapshot.ok) entry.expires = Date.now() + FRESH_MS
+    else if (cached === entry) cached = undefined
+    return snapshot
+  }
+}
+
+export const getWorkoutsData = snapshotReader(workoutsUrl, normalizeWorkoutsData)
+export const getWorkoutRoutes = snapshotReader(routesUrl, normalizeRoutesData)
+
+export function workoutSnapshotResponse<T>(result: SnapshotResult<T>) {
+  if (!result.ok) {
+    return Response.json({ error: result.error }, {
+      status: result.status,
+      headers: { 'Cache-Control': 'no-store' },
+    })
+  }
+  return Response.json(result.data, {
+    headers: { 'Cache-Control': 'public, max-age=30, s-maxage=60' },
+  })
+}

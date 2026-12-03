@@ -14,12 +14,12 @@ export const metadata = createPageMetadata({
 })
 
 export default async function WorkoutsPage() {
-  const data = await getWorkoutsData()
+  const snapshot = await getWorkoutsData()
 
   return (
     <div className="page-shell animate-fade-up">
       <PageHeader title="运动" />
-      <WorkoutLiveContent initialData={data} />
+      <WorkoutLiveContent initialData={snapshot.ok ? snapshot.data : null} />
     </div>
   )
 }

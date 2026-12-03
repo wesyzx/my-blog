@@ -132,11 +132,16 @@ Apple 的 [累计爬升元数据](https://developer.apple.com/documentation/heal
 
 Cloudflare MCP 的连接令牌至少需要当前账户的 `D1 Write`、`Workers R2 Storage Write` 与 `Workers Scripts Write` 权限；只读连接可以发现资源，但无法完成首次部署。
 
-部署成功后，将公开地址写入博客部署环境：
+EdgeOne 的 Next.js 运行时默认读取 `https://workouts.215320.xyz` 的 `/v1/` 公开快照。浏览器只向博客同域读取 `/api/workouts/workouts.json` 与 `/api/workouts/routes.json`。首屏与接口共用服务端读取器，写入继续由现有 Worker 与快捷指令处理。
+
+`WORKOUTS_API_URL` 仍可覆盖运动快照的完整 URL。线上若还保留精确的旧默认值 `https://workouts.wesyzx.workers.dev/v1/workouts.json`，运行时会将其映射到新域的相同路径。部署时可删除旧值或显式填写新值。其他有效的显式自定义 URL 继续使用。如果运动地址无查询参数且以 `/workouts.json` 结尾，路线地址默认使用同目录的 `routes.json`。自定义文件名、带查询参数的地址或独立的路线服务，请分别配置两个完整 URL。路线变量里的精确旧默认地址也会自动迁移。
 
 ```text
-WORKOUTS_API_URL=https://workouts.wesyzx.workers.dev/v1/workouts.json
+WORKOUTS_API_URL=https://workouts.215320.xyz/v1/workouts.json
+WORKOUTS_ROUTES_API_URL=https://workouts.215320.xyz/v1/routes.json
 ```
+
+EdgeOne 预览发布后，从其实际运行环境分别检查两个同域 JSON 接口返回 200 和有效快照，再确认 `/workouts` 的初始 HTML 含运动记录及浏览器加载路线成功。读取上游最多等待 5 秒。博客运行时将校验成功的结果复用 60 秒，同域响应允许浏览器缓存 30 秒、共享缓存 60 秒，错误响应禁止缓存。Worker 的上游缓存仍按其现有策略生效。本地预览可用 `127.0.0.1`、`localhost` 或 `[::1]` 上的 HTTP 测试替身。
 
 ## 本地验证
 

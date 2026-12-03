@@ -3,10 +3,17 @@ import test from 'node:test'
 import { importTypeScript } from './helpers/import-typescript.mjs'
 
 const { normalizeWorkoutsData } = await importTypeScript(new URL('../lib/workouts-schema.ts', import.meta.url))
+const snapshot = { schemaVersion: 1, summary: {}, heatmap: [], activities: [] }
+
+test('accepts empty workouts but rejects missing or malformed snapshot collections', () => {
+  assert.ok(normalizeWorkoutsData(snapshot))
+  assert.equal(normalizeWorkoutsData({ schemaVersion: 1 }), null)
+  assert.equal(normalizeWorkoutsData({ ...snapshot, heatmap: {} }), null)
+})
 
 test('preserves annual energy totals independently of the recent activity list', () => {
   const data = normalizeWorkoutsData({
-    schemaVersion: 1,
+    ...snapshot,
     summary: {
       2026: { year: 2026, totalActivities: 60, totalActiveEnergyKcal: 615, activeEnergyActivityCount: 59 },
     },
@@ -19,7 +26,7 @@ test('preserves annual energy totals independently of the recent activity list',
 test('does not invent annual energy totals for older or invalid snapshots', () => {
   for (const value of [undefined, null, -1, '615', Infinity]) {
     const data = normalizeWorkoutsData({
-      schemaVersion: 1,
+      ...snapshot,
       summary: { 2026: { year: 2026, totalActivities: 60, totalActiveEnergyKcal: value } },
       activities: [{ id: 'latest', startedAt: '2026-10-27T00:00:00Z', activeEnergyKcal: 10 }],
     })
@@ -29,7 +36,7 @@ test('does not invent annual energy totals for older or invalid snapshots', () =
 
 test('distinguishes measured zero calories from missing calories', () => {
   const data = normalizeWorkoutsData({
-    schemaVersion: 1,
+    ...snapshot,
     summary: { 2026: { year: 2026, totalActiveEnergyKcal: 0, activeEnergyActivityCount: 1 } },
     activities: [
       { id: 'zero', startedAt: '2026-10-27T00:00:00Z', activeEnergyKcal: 0 },
@@ -43,7 +50,7 @@ test('distinguishes measured zero calories from missing calories', () => {
 
 test('normalizes stair flights and steps without treating them as elevation meters', () => {
   const data = normalizeWorkoutsData({
-    schemaVersion: 1,
+    ...snapshot,
     activities: [
       { id: 'flights', type: 'Stairs', startedAt: '2026-10-27T00:00:00Z', flightsClimbed: 36 },
       { id: 'steps', type: 'Stairs', startedAt: '2026-10-26T00:00:00Z', stepsClimbed: 540 },

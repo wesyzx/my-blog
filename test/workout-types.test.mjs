@@ -32,6 +32,8 @@ test('the 5 km boundary applies only to walking/hiking and preserves all other s
 test('historical public snapshots gain the same categories in server and browser normalization', () => {
   const snapshot = normalizeWorkoutsData({
     schemaVersion: 1,
+    summary: {},
+    heatmap: [],
     activities: [
       { id: 'old-walk', type: 'Walk', startedAt: '2025-01-04T07:08:40Z', distanceMeters: 10033 },
       { id: 'stretch', type: 'Cooldown', startedAt: '2026-10-22T06:00:00Z' },

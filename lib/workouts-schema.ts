@@ -1,9 +1,4 @@
-// Shared shape and normalization for the public workouts snapshot.
-//
-// The page renders twice from two different sources: the server fetch in
-// `lib/workouts.ts`, and the browser fallback in `WorkoutLiveContent` that
-// calls the Worker directly. Both must run the same normalization, otherwise
-// the client path would print "0 bpm" for a workout without heart-rate data.
+// Shared normalization for the public workouts snapshots.
 import { normalizeWorkoutType } from './workout-types.mjs'
 
 export interface NormalizedActivity {
@@ -57,10 +52,6 @@ interface RoutesDataContract {
   routes: NormalizedRouteActivity[]
 }
 
-export function emptyWorkoutsData(): WorkoutsDataContract {
-  return { schemaVersion: 1, lastUpdated: new Date().toISOString(), summary: {}, heatmap: [], activities: [] }
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
@@ -104,15 +95,15 @@ function normalizeActivityRecord(item: unknown): NormalizedActivity | null {
 }
 
 export function normalizeWorkoutsData(value: unknown): WorkoutsDataContract | null {
-  if (!isRecord(value) || value.schemaVersion !== 1) return null
+  if (!isRecord(value) || value.schemaVersion !== 1
+    || !isRecord(value.summary) || !Array.isArray(value.heatmap) || !Array.isArray(value.activities)) return null
 
-  const rawActivities = Array.isArray(value.activities) ? value.activities : []
-  const activities = rawActivities.flatMap<NormalizedActivity>((item) => {
+  const activities = value.activities.flatMap<NormalizedActivity>((item) => {
     const activity = normalizeActivityRecord(item)
     return activity ? [activity] : []
   }).sort((left, right) => right.startedAt.localeCompare(left.startedAt))
 
-  const heatmap = (Array.isArray(value.heatmap) ? value.heatmap : []).flatMap<HeatmapNode>((item) => {
+  const heatmap = value.heatmap.flatMap<HeatmapNode>((item) => {
     if (!isRecord(item) || typeof item.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(item.date)) return []
     return [{
       date: item.date,
@@ -122,20 +113,18 @@ export function normalizeWorkoutsData(value: unknown): WorkoutsDataContract | nu
   })
 
   const summary: Record<string, YearlySummary> = {}
-  if (isRecord(value.summary)) {
-    for (const [key, item] of Object.entries(value.summary)) {
-      if (!isRecord(item)) continue
-      const year = Number(item.year ?? key)
-      if (!Number.isInteger(year) || year < 2000 || year > 2200) continue
-      summary[String(year)] = {
-        year,
-        totalActivities: nonNegativeNumber(item.totalActivities),
-        totalDistanceMeters: nonNegativeNumber(item.totalDistanceMeters),
-        totalDurationSeconds: nonNegativeNumber(item.totalDurationSeconds),
-        totalElevationGainMeters: nonNegativeNumber(item.totalElevationGainMeters),
-        totalActiveEnergyKcal: optionalNonNegativeNumber(item.totalActiveEnergyKcal),
-        activeEnergyActivityCount: optionalNonNegativeNumber(item.activeEnergyActivityCount),
-      }
+  for (const [key, item] of Object.entries(value.summary)) {
+    if (!isRecord(item)) continue
+    const year = Number(item.year ?? key)
+    if (!Number.isInteger(year) || year < 2000 || year > 2200) continue
+    summary[String(year)] = {
+      year,
+      totalActivities: nonNegativeNumber(item.totalActivities),
+      totalDistanceMeters: nonNegativeNumber(item.totalDistanceMeters),
+      totalDurationSeconds: nonNegativeNumber(item.totalDurationSeconds),
+      totalElevationGainMeters: nonNegativeNumber(item.totalElevationGainMeters),
+      totalActiveEnergyKcal: optionalNonNegativeNumber(item.totalActiveEnergyKcal),
+      activeEnergyActivityCount: optionalNonNegativeNumber(item.activeEnergyActivityCount),
     }
   }
 
@@ -149,10 +138,9 @@ export function normalizeWorkoutsData(value: unknown): WorkoutsDataContract | nu
 }
 
 export function normalizeRoutesData(value: unknown): RoutesDataContract | null {
-  if (!isRecord(value) || value.schemaVersion !== 1) return null
+  if (!isRecord(value) || value.schemaVersion !== 1 || !Array.isArray(value.routes)) return null
 
-  const rawRoutes = Array.isArray(value.routes) ? value.routes : []
-  const routes = rawRoutes.flatMap<NormalizedRouteActivity>((item) => {
+  const routes = value.routes.flatMap<NormalizedRouteActivity>((item) => {
     const activity = normalizeActivityRecord(item)
     if (!activity?.route) return []
     return [{ ...activity, route: activity.route }]

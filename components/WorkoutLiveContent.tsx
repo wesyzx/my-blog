@@ -5,11 +5,8 @@ import { normalizeRoutesData, normalizeWorkoutsData, type HeatmapNode, type Norm
 import { latestHikingRoute, WORKOUT_LABELS } from '@/lib/workout-types.mjs'
 import WorkoutMap from '@/components/WorkoutMap'
 
-// This is a public, read-only snapshot endpoint. Keeping the browser fallback
-// independent from EdgeOne's server network makes the page resilient when the
-// two providers cannot reach each other directly.
-const WORKOUTS_SNAPSHOT_URL = 'https://workouts.wesyzx.workers.dev/v1/workouts.json'
-const WORKOUTS_ROUTES_URL = 'https://workouts.wesyzx.workers.dev/v1/routes.json'
+const WORKOUTS_SNAPSHOT_URL = '/api/workouts/workouts.json'
+const WORKOUTS_ROUTES_URL = '/api/workouts/routes.json'
 const ACTIVITIES_PER_PAGE = 10
 
 function formatDuration(seconds: number) {
@@ -140,9 +137,19 @@ function hasData(data: WorkoutsDataContract) {
   return data.activities.length > 0 || data.heatmap.length > 0 || Object.keys(data.summary).length > 0
 }
 
-export default function WorkoutLiveContent({ initialData }: { initialData: WorkoutsDataContract }) {
+async function fetchSnapshot(url: string, controller: AbortController): Promise<unknown> {
+  const timeout = window.setTimeout(() => controller.abort(new Error('Snapshot request timed out')), 10_000)
+  try {
+    const response = await fetch(url, { signal: controller.signal, credentials: 'omit' })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    return await response.json()
+  } finally {
+    window.clearTimeout(timeout)
+  }
+}
+
+export default function WorkoutLiveContent({ initialData }: { initialData: WorkoutsDataContract | null }) {
   const [data, setData] = useState(initialData)
-  const [loading, setLoading] = useState(!hasData(initialData))
   const [error, setError] = useState<string | null>(null)
   const [activityPage, setActivityPage] = useState(1)
   const [routes, setRoutes] = useState<NormalizedRouteActivity[] | null>(null)
@@ -151,43 +158,38 @@ export default function WorkoutLiveContent({ initialData }: { initialData: Worko
   useEffect(() => {
     const controller = new AbortController()
 
-    fetch(WORKOUTS_SNAPSHOT_URL, { signal: controller.signal, cache: 'no-store' })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        return response.json() as Promise<unknown>
-      })
+    fetchSnapshot(WORKOUTS_SNAPSHOT_URL, controller)
       .then((payload) => {
-        // The browser reads the Worker directly, so it must normalize the same
-        // way the server does; otherwise a missing heart rate renders as "0 bpm".
         const nextData = normalizeWorkoutsData(payload)
         if (!nextData) throw new Error('数据格式不兼容')
         setData(nextData)
         setError(null)
       })
-      .catch((reason: unknown) => {
-        if (reason instanceof DOMException && reason.name === 'AbortError') return
+      .catch(() => {
+        if (controller.signal.reason?.name === 'AbortError') return
         setError('暂时无法读取运动数据，请稍后刷新。')
       })
-      .finally(() => setLoading(false))
 
     return () => controller.abort()
   }, [])
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch(WORKOUTS_ROUTES_URL, { signal: controller.signal, cache: 'no-store' })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        const snapshot = normalizeRoutesData(await response.json())
+    fetchSnapshot(WORKOUTS_ROUTES_URL, controller)
+      .then((payload) => {
+        const snapshot = normalizeRoutesData(payload)
         if (!snapshot) throw new Error('数据格式不兼容')
         setRoutes(snapshot.routes)
       })
-      .catch((reason: unknown) => {
-        if (reason instanceof DOMException && reason.name === 'AbortError') return
+      .catch(() => {
+        if (controller.signal.reason?.name === 'AbortError') return
         setRouteError(true)
       })
     return () => controller.abort()
   }, [])
+
+  if (!data) return <div className="empty-state">{error ?? '正在读取运动数据…'}</div>
+  if (!hasData(data)) return <div className="empty-state">新的运动记录正在路上。</div>
 
   const years = Object.keys(data.summary).sort((left, right) => Number(right) - Number(left))
   const latestYear = years[0] ?? data.activities[0]?.startedAt.slice(0, 4)
@@ -204,10 +206,6 @@ export default function WorkoutLiveContent({ initialData }: { initialData: Worko
   const pageStart = (currentActivityPage - 1) * ACTIVITIES_PER_PAGE
   const visibleActivities = data.activities.slice(pageStart, pageStart + ACTIVITIES_PER_PAGE)
   const latestActivityWithRoute = latestHikingRoute(routes ?? data.activities) as NormalizedRouteActivity | null
-
-  if (loading && !hasData(data)) return <div className="empty-state">正在读取运动数据…</div>
-  if (error && !hasData(data)) return <div className="empty-state">{error}</div>
-  if (!hasData(data)) return <div className="empty-state">新的运动记录正在路上。</div>
 
   return (
     <div className="workouts-content">

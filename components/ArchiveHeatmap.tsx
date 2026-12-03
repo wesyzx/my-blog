@@ -115,9 +115,8 @@ export default function ArchiveHeatmap({ updates, variant = 'archive' }: { updat
               return (
                 <span
                   key={key}
-                  className={`archive-activity-day level-${levelFor(count)}${isOutsideRange ? ' is-outside' : ''}`}
+                  className={isOutsideRange ? 'is-outside' : count > 0 ? `level-${levelFor(count)}` : undefined}
                   title={isOutsideRange ? undefined : title}
-                  aria-hidden="true"
                 />
               )
             })}

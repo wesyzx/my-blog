@@ -5,6 +5,7 @@ import OrbitHero from '@/components/OrbitHero'
 import { itemDateKey } from '@/lib/format'
 import { createPageMetadata } from '@/lib/metadata'
 import { getAllPosts } from '@/lib/posts'
+import { getAllGalleryItems } from '@/lib/gallery'
 import { getSayData } from '@/lib/say'
 import { getAllSiteUpdates } from '@/lib/site-updates'
 
@@ -17,8 +18,8 @@ export const metadata = createPageMetadata({
 })
 
 async function HomeUpdates() {
-  const [posts, say] = await Promise.all([getAllPosts(), getSayData()])
-  const updates = getAllSiteUpdates(posts ?? [], say)
+  const [posts, say, albums] = await Promise.all([getAllPosts(), getSayData(), getAllGalleryItems()])
+  const updates = getAllSiteUpdates(posts ?? [], albums, say)
     .filter(({ kind }) => kind === 'post' || kind === 'say' || kind === 'gallery')
     .sort((left, right) => itemDateKey(right.date).localeCompare(itemDateKey(left.date)))
   const latest = updates.slice(0, 16)

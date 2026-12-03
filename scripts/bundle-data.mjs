@@ -491,7 +491,10 @@ async function buildBundle() {
 
   // 关于页只认本地 content/about.md，避免 Notion 页面权限变化影响构建。
   const about = fs.readFileSync(path.join(process.cwd(), 'content/about.md'), 'utf8')
-  const bundle = { posts, food, gallery, about, updatedAt: new Date().toISOString() }
+  const galleryLive = CONTENT_SOURCES.gallery === 'r2' || (CONTENT_SOURCES.gallery === 'hybrid' && galleryControl)
+    ? { managedIds: galleryControl?.albumIds || [] }
+    : null
+  const bundle = { posts, food, gallery, galleryLive, about, updatedAt: new Date().toISOString() }
   const output = serializeBundle(bundle)
   const tempPath = `${OUTPUT_PATH}.tmp`
   fs.writeFileSync(tempPath, output)

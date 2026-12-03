@@ -488,31 +488,36 @@ async function publishGalleryAlbum(request, env, id) {
   const album = await readAlbum(env, id)
   if (!album) return errorResponse(404, 'Album not found')
   if (!album.images.length) return errorResponse(409, 'Album has no photos')
-  if (!env.EDGEONE_DEPLOY_WEBHOOK) {
+  const live = env.GALLERY_LIVE_PUBLICATION === '1'
+  if (!live && !env.EDGEONE_DEPLOY_WEBHOOK) {
     return errorResponse(503, 'Gallery publish is not configured')
   }
 
-  // A deployment reads the public manifest, so the album must be visible
-  // before the webhook fires. A failure rolls the flag back to its prior value.
   const wasPublished = album.published === true
   album.published = true
+  delete album.deletionRequestedAt
+  if (live) {
+    album.deployment = { live: true, revision: await albumRevision(album) }
+  }
   await writeAlbum(env, album)
 
   let response
-  try {
-    response = await fetch(env.EDGEONE_DEPLOY_WEBHOOK, { method: 'POST' })
-  } catch {
-    album.published = wasPublished
+  if (!live) {
+    try {
+      response = await fetch(env.EDGEONE_DEPLOY_WEBHOOK, { method: 'POST' })
+    } catch {
+      album.published = wasPublished
+      await writeAlbum(env, album)
+      return errorResponse(502, 'Deploy webhook request failed')
+    }
+    if (!response.ok) {
+      album.published = wasPublished
+      await writeAlbum(env, album)
+      return errorResponse(502, `Deploy webhook failed with HTTP ${response.status}`)
+    }
+    album.deployment = { requestedAt: new Date().toISOString(), revision: await albumRevision(album) }
     await writeAlbum(env, album)
-    return errorResponse(502, 'Deploy webhook request failed')
   }
-  if (!response.ok) {
-    album.published = wasPublished
-    await writeAlbum(env, album)
-    return errorResponse(502, `Deploy webhook failed with HTTP ${response.status}`)
-  }
-  album.deployment = { requestedAt: new Date().toISOString(), revision: await albumRevision(album) }
-  await writeAlbum(env, album)
   const statusUrl = `${new URL(request.url).origin}/webp/gallery-status/${id}`
 
   return jsonResponse({
@@ -520,10 +525,10 @@ async function publishGalleryAlbum(request, env, id) {
     albumId: id,
     slug: album.slug,
     photos: album.images.length,
-    deployTriggered: true,
-    deployStatus: response.status,
-    stage: 'build_requested',
-    message: '相册已提交，网站构建已触发；打开状态页确认上线。',
+    deployTriggered: !live,
+    ...(response ? { deployStatus: response.status } : {}),
+    stage: live ? 'manifest_updated' : 'build_requested',
+    message: live ? '相册已提交，打开状态页确认上线。' : '相册已提交，网站构建已触发；打开状态页确认上线。',
     statusUrl,
     albumUrl: `https://guanyan.me/gallery/${encodeURIComponent(album.slug)}`,
     // Existing installed shortcuts open this field; route them through verification.
@@ -537,7 +542,8 @@ async function deleteGalleryAlbum(request, env, id) {
   if (!album) return errorResponse(404, 'Album not found')
 
   const wasPublished = album.published === true
-  if (wasPublished && !env.EDGEONE_DEPLOY_WEBHOOK) {
+  const rebuild = wasPublished && env.GALLERY_LIVE_PUBLICATION !== '1'
+  if (rebuild && !env.EDGEONE_DEPLOY_WEBHOOK) {
     return errorResponse(503, 'Gallery deployment is not configured')
   }
 
@@ -547,6 +553,8 @@ async function deleteGalleryAlbum(request, env, id) {
     album.published = false
     album.deletionRequestedAt = new Date().toISOString()
     await writeAlbum(env, album)
+  }
+  if (rebuild) {
     let response
     try {
       response = await fetch(env.EDGEONE_DEPLOY_WEBHOOK, { method: 'POST' })
@@ -568,6 +576,7 @@ async function deleteGalleryAlbum(request, env, id) {
   const prefix = year && month && album.date
     ? `blog/obsidian/${year}/${month}/${album.date}-${album.id}-`
     : ''
+  if (!prefix) return errorResponse(409, 'Album media prefix is missing')
   const objectKeys = []
   let cursor
   do {
@@ -586,10 +595,8 @@ async function deleteGalleryAlbum(request, env, id) {
     albumId: id,
     slug: album.slug,
     deletedPhotos: objectKeys.length,
-    deployTriggered: wasPublished,
-    message: wasPublished
-      ? '相册已删除，网站更新已触发。'
-      : '私密相册已删除。',
+    deployTriggered: rebuild,
+    message: rebuild ? '相册已删除，网站更新已触发。' : '相册已删除。',
   })
 }
 
@@ -869,12 +876,13 @@ async function galleryPublicationStatus(request, env, id) {
   if (!album?.published || !album.images?.length) return errorResponse(404, 'Album not found')
   const url = new URL(request.url)
   const albumUrl = `https://guanyan.me/gallery/${encodeURIComponent(album.slug)}`
+  const live = env.GALLERY_LIVE_PUBLICATION === '1' && album.deployment?.live === true
   if (url.searchParams.get('format') !== 'json') {
     const body = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>相册发布状态</title><style>body{font:16px/1.8 system-ui,sans-serif;background:#f8f7f4;color:#252525;margin:0;padding:64px 24px}main{max-width:520px;margin:auto}h1{font-size:28px}li{margin:12px 0}a{display:inline-block;margin-top:24px;color:inherit}[hidden]{display:none}small{color:#666}</style>
 <main><small>相册发布</small><h1>${escapeHtml(album.title)}</h1><ol><li>相册已提交</li><li>${album.deployment?.requestedAt ? '网站构建已触发' : '正在核对网站发布状态'}</li><li id="status" role="status" aria-live="polite">正在检查页面是否更新…</li></ol>
-<p id="detail">此页面会自动检查。关闭页面不会中断构建。</p><a id="view" href="${escapeHtml(albumUrl)}" hidden>查看相册 →</a><p><small>构建通常需要等待。只有确认页面版本一致，才会显示“已上线”。</small></p></main>
-<script>let attempts=0;async function check(){try{const response=await fetch(location.pathname+'?format=json',{cache:'no-store'});if(!response.ok)throw Error();const data=await response.json();if(data.stage==='site_updated'){document.getElementById('status').textContent='页面已更新，相册已上线';document.getElementById('detail').textContent='已核对相册页面与本次照片版本一致。';document.getElementById('view').hidden=false;return}document.getElementById('status').textContent='等待网站构建和页面更新';document.getElementById('detail').textContent='相册已保存；尚未核实新版本上线。'}catch{document.getElementById('status').textContent='暂时无法核对上线状态，正在重试';}if(++attempts<120)setTimeout(check,10000);else document.getElementById('detail').textContent='仍未确认上线，请稍后刷新此页面。';}check();</script></html>`
+<p id="detail">此页面会自动检查发布进度。</p><a id="view" href="${escapeHtml(albumUrl)}" hidden>查看相册 →</a><p><small>只有确认页面版本一致，才会显示“已上线”。</small></p></main>
+<script>let attempts=0;async function check(){try{const response=await fetch(location.pathname+'?format=json',{cache:'no-store'});if(!response.ok)throw Error();const data=await response.json();if(data.stage==='site_updated'){document.getElementById('status').textContent='页面已更新，相册已上线';document.getElementById('detail').textContent='已核对相册页面与本次照片版本一致。';document.getElementById('view').hidden=false;return}document.getElementById('status').textContent='等待页面更新';document.getElementById('detail').textContent='相册已保存；尚未核实新版本上线。'}catch{document.getElementById('status').textContent='暂时无法核对上线状态，正在重试';}if(++attempts<120)setTimeout(check,10000);else document.getElementById('detail').textContent='仍未确认上线，请稍后刷新此页面。';}check();</script></html>`
     return new Response(body, { headers: {
       'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
       'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
@@ -884,12 +892,16 @@ async function galleryPublicationStatus(request, env, id) {
   const revision = await albumRevision(album)
   let verified = false
   try {
-    const marker = await fetch(`https://guanyan.me/publish-status.json?_=${Date.now()}`, {
-      cache: 'no-store', signal: AbortSignal.timeout(8000),
-    })
-    const status = marker.ok ? await marker.json() : null
-    if (status?.version === 1 && status.gallery_fresh === true
-      && status.albums?.some((entry) => entry.id === id && entry.slug === album.slug && entry.revision === revision)) {
+    let ready = live
+    if (!live) {
+      const marker = await fetch(`https://guanyan.me/publish-status.json?_=${Date.now()}`, {
+        cache: 'no-store', signal: AbortSignal.timeout(8000),
+      })
+      const status = marker.ok ? await marker.json() : null
+      ready = status?.version === 1 && status.gallery_fresh === true
+        && status.albums?.some((entry) => entry.id === id && entry.slug === album.slug && entry.revision === revision)
+    }
+    if (ready) {
       const page = await fetch(`${albumUrl}?_publication=${revision}`, {
         cache: 'no-store', signal: AbortSignal.timeout(8000),
       })
@@ -897,7 +909,7 @@ async function galleryPublicationStatus(request, env, id) {
     }
   } catch { /* Pending is honest when a build, cache, or network cannot be verified. */ }
   return jsonResponse({
-    stage: verified ? 'site_updated' : 'build_requested',
+    stage: verified ? 'site_updated' : live ? 'manifest_updated' : 'build_requested',
     submitted: true, buildTriggered: Boolean(album.deployment?.requestedAt),
     siteUpdated: verified, albumUrl,
     checkedAt: new Date().toISOString(),
@@ -936,7 +948,8 @@ async function serveGalleryManifest(request, env) {
     }
   }
   albums.sort((left, right) => right.date.localeCompare(left.date) || left.slug.localeCompare(right.slug))
-  const body = JSON.stringify({ albums, updatedAt: new Date().toISOString() })
+  const revision = await sha256Hex(new TextEncoder().encode(JSON.stringify(albums)))
+  const body = JSON.stringify({ version: 1, revision, albums, updatedAt: new Date().toISOString() })
   return new Response(request.method === 'HEAD' ? null : body, {
     headers: {
       'content-type': 'application/json; charset=utf-8',

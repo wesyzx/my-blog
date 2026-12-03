@@ -3,6 +3,7 @@ import ArchiveHeatmap from '@/components/ArchiveHeatmap'
 import PageHeader from '@/components/PageHeader'
 import { createPageMetadata } from '@/lib/metadata'
 import { getAllPosts } from '@/lib/posts'
+import { getAllGalleryItems } from '@/lib/gallery'
 import { isSectionVisible } from '@/lib/site-visibility'
 import { getAllSiteUpdates, type SiteUpdate } from '@/lib/site-updates'
 
@@ -42,7 +43,8 @@ function groupUpdates(updates: SiteUpdate[]) {
 }
 
 export default async function ArchivePage() {
-  const updates = getAllSiteUpdates(await getAllPosts() ?? [])
+  const [posts, albums] = await Promise.all([getAllPosts(), getAllGalleryItems()])
+  const updates = getAllSiteUpdates(posts ?? [], albums)
   const groups = groupUpdates(updates)
 
   return (

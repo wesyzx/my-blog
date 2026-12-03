@@ -8,8 +8,10 @@ export const metadata = createPageMetadata({
   path: '/gallery',
 })
 
-export default function GalleryPage() {
-  const albums = getAllGalleryItems()
+export const dynamic = 'force-dynamic'
+
+export default async function GalleryPage() {
+  const albums = await getAllGalleryItems()
 
   return <GalleryList albums={albums} />
 }

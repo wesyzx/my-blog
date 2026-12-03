@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 const cacheControl = 'no-store, max-age=0'
 
 export async function GET() {
-  const posts = await getAllPosts()
+  const [posts, albums] = await Promise.all([getAllPosts(), getAllGalleryItems()])
   if (!posts) return new Response('Post publication is unavailable', {
     status: 503, headers: { 'Cache-Control': cacheControl },
   })
@@ -22,7 +22,7 @@ export async function GET() {
   const foodPages = isSectionVisible('/food') ? getAllFoodPosts().map((post) => ({
     url: `${SITE_URL}/food/${encodeURIComponent(post.slug)}`, lastModified: post.date,
   })) : []
-  const galleryPages = getAllGalleryItems().map((album) => ({
+  const galleryPages = albums.map((album) => ({
     url: `${SITE_URL}/gallery/${encodeURIComponent(album.slug)}`, lastModified: album.date,
   }))
   const pages: MetadataRoute.Sitemap = [...staticPages, ...postPages, ...foodPages, ...galleryPages]

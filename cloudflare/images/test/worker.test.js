@@ -1060,6 +1060,47 @@ test('publication verification requires both the current build marker and the ac
   assert.equal((await status()).siteUpdated, false, 'network failures cannot claim publication')
 })
 
+test('live albums publish, verify and withdraw without calling the deploy webhook', async (t) => {
+  const gallery = galleryEnvironment()
+  t.after(gallery.restoreFetch)
+  gallery.env.GALLERY_LIVE_PUBLICATION = '1'
+  delete gallery.env.EDGEONE_DEPLOY_WEBHOOK
+  const created = await worker.fetch(galleryRequest('/internal/gallery/albums', {
+    body: JSON.stringify({ title: 'Live test', date: '2026-10-30', slug: 'live-test' }),
+    contentType: 'application/json',
+  }), gallery.env)
+  const { albumId } = await created.json()
+  await worker.fetch(galleryRequest(`/internal/gallery/albums/${albumId}/photos`, {
+    body: ORIGINAL, contentType: 'image/jpeg',
+  }), gallery.env)
+  const manifest = async () => (await worker.fetch(new Request('https://images.example/webp/gallery-manifest'), gallery.env)).json()
+  const empty = await manifest()
+  assert.equal(empty.albums.length, 0)
+  const published = await (await worker.fetch(galleryRequest(`/internal/gallery/albums/${albumId}/publish`), gallery.env)).json()
+  assert.equal(published.stage, 'manifest_updated')
+  assert.equal(published.deployTriggered, false)
+  const visible = await manifest()
+  assert.equal(visible.version, 1)
+  assert.notEqual(visible.revision, empty.revision)
+  assert.equal(visible.albums[0].id, albumId)
+  assert.equal((await manifest()).revision, visible.revision)
+  const revision = await albumRevision(visible.albums[0])
+  let requests = []
+  globalThis.fetch = async (url) => {
+    requests.push(String(url))
+    return new Response(`<div data-gallery-revision="${revision}"></div>`)
+  }
+  const status = await (await worker.fetch(new Request(`${published.url}?format=json`), gallery.env)).json()
+  assert.equal(status.stage, 'site_updated')
+  assert.equal(requests.length, 1)
+  assert.match(requests[0], /\/gallery\/live-test\?/)
+  const removed = await worker.fetch(galleryRequest(`/internal/gallery/albums/${albumId}`, { method: 'DELETE' }), gallery.env)
+  assert.equal(removed.status, 200)
+  assert.equal((await removed.json()).deployTriggered, false)
+  assert.equal((await manifest()).revision, empty.revision)
+  assert.equal(requests.length, 1)
+})
+
 test('gallery accepts HEIC bytes when the Images binding can decode them', async (t) => {
   const gallery = galleryEnvironment()
   t.after(gallery.restoreFetch)

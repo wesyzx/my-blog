@@ -1,7 +1,7 @@
 import 'server-only'
 import type { PostMeta } from '@/lib/posts'
 import { getAllFoodPosts } from '@/lib/food'
-import { getAllGalleryItems, type GalleryMeta } from '@/lib/gallery'
+import type { GalleryMeta } from '@/lib/gallery'
 import { isSectionVisible } from '@/lib/site-visibility'
 import { getSayData, sayExcerpt, sayHref, sayImageUrl } from '@/lib/say'
 
@@ -22,8 +22,7 @@ function dateValue(value: string) {
   return Number.isNaN(parsed) ? 0 : parsed
 }
 
-export function getAllSiteUpdates(posts: PostMeta[], say?: Awaited<ReturnType<typeof getSayData>>): SiteUpdate[] {
-  const gallery = getAllGalleryItems()
+export function getAllSiteUpdates(posts: PostMeta[], gallery: GalleryMeta[], say?: Awaited<ReturnType<typeof getSayData>>): SiteUpdate[] {
   const food = getAllFoodPosts()
 
   return [

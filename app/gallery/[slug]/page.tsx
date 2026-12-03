@@ -1,12 +1,9 @@
-import { getGalleryBySlug, getAllGalleryItems } from '@/lib/gallery'
+import { getGalleryBySlug } from '@/lib/gallery'
 import { notFound, permanentRedirect } from 'next/navigation'
 import GalleryDetail from '@/components/GalleryDetail'
 import { createPageMetadata } from '@/lib/metadata'
 
-export async function generateStaticParams() {
-  const items = getAllGalleryItems()
-  return items.flatMap((item) => [item.slug, ...(item.aliases || [])].map((slug) => ({ slug })))
-}
+export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({
   params,
@@ -14,7 +11,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const item = getGalleryBySlug(slug)
+  const item = await getGalleryBySlug(slug)
   if (!item) return {}
   return createPageMetadata({
     title: `${item.title} - 相册`,
@@ -32,7 +29,7 @@ export default async function GalleryDetailPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const album = getGalleryBySlug(slug)
+  const album = await getGalleryBySlug(slug)
   if (!album) notFound()
   if (decodeURIComponent(slug) !== album.slug) permanentRedirect(`/gallery/${encodeURIComponent(album.slug)}`)
 

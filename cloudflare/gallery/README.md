@@ -86,11 +86,14 @@ Obsidian 和 iPhone 原图统一放在 `blog-images/blog/obsidian/年/月/`；
 遇到网络错误或超时会最多尝试 3 次。重试后仍不可用时停止本次构建，避免用旧快照覆盖新相册。
 仅本地离线预览可设置 `GALLERY_ALLOW_STALE=1`。
 
-发布接口返回 `stage: build_requested`，只代表部署请求已接受。
+实时发布先部署支持运行时清单的 EdgeOne 站点，再给图片 Worker 设置 `GALLERY_LIVE_PUBLICATION=1`。
+博客运行时读相册清单，成功结果在服务进程内缓存 15 秒。Obsidian 已认领的相册继续以构建时同步的版本为准，包含草稿和删除记录。可用 `GALLERY_LIVE_READ=0` 恢复构建快照，同时关闭图片 Worker 的实时发布并重新构建网站。
+
+发布接口在实时模式返回 `stage: manifest_updated`，在部署回调模式返回 `stage: build_requested`。
 `url` 和 `statusUrl` 为状态页，`albumUrl` 是正式相册链接。状态页
 `/webp/gallery-status/{albumId}` 仅对已公开相册可用，JSON 状态使用 `?format=json`。
-它同时核对网站的 `/publish-status.json` 和相册实际页面的版本，
-只有二者均与 R2 当前相册一致才返回 `stage: site_updated`。
+实时模式核对正式相册页面的版本，部署回调模式还核对网站的 `/publish-status.json`。
+成功才返回 `stage: site_updated`，手机上已安装的快捷指令继续打开相同的状态页。
 
 ## 重新生成和签名
 

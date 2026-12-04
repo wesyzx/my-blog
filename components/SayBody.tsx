@@ -1,6 +1,6 @@
 import ImageLightbox from '@/components/ImageLightbox'
 import MarkdownImage from '@/components/MarkdownImage'
-import { sayImageUrl } from '@/lib/say'
+import { sayImageUrl } from '@/lib/say-display'
 import type { SayEntry } from '@/lib/say-contract.mjs'
 
 export function SayImage({ src, alt }: { src: string; alt: string }) {

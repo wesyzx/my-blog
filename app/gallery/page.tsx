@@ -1,6 +1,7 @@
-import { getAllGalleryItems } from '@/lib/gallery'
-import { createPageMetadata } from '@/lib/metadata'
+import Link from 'next/link'
 import GalleryList from '@/components/GalleryList'
+import PageHeader from '@/components/PageHeader'
+import { createPageMetadata } from '@/lib/metadata'
 
 export const metadata = createPageMetadata({
   title: '相册',
@@ -8,10 +9,11 @@ export const metadata = createPageMetadata({
   path: '/gallery',
 })
 
-export const dynamic = 'force-dynamic'
-
-export default async function GalleryPage() {
-  const albums = await getAllGalleryItems()
-
-  return <GalleryList albums={albums} />
+export default function GalleryPage() {
+  return (
+    <div className="page-shell gallery-page animate-fade-up">
+      <PageHeader title="相册" actions={<Link href="/text/gallery" prefetch={false}>文字版</Link>} />
+      <GalleryList />
+    </div>
+  )
 }

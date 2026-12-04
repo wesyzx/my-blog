@@ -1,21 +1,15 @@
+import Link from 'next/link'
 import PageHeader from '@/components/PageHeader'
-import SayItem from '@/components/SayItem'
+import SayList from '@/components/SayList'
 import { createPageMetadata } from '@/lib/metadata'
-import { getSayData } from '@/lib/say'
 
-export const dynamic = 'force-dynamic'
 export const metadata = createPageMetadata({ title: '说说', description: '随手记下的日常。', path: '/say' })
 
-export default async function SayPage() {
-  const data = await getSayData()
+export default function SayPage() {
   return (
     <div className="page-shell narrow animate-fade-up">
-      <PageHeader title="说说" />
-      {data?.entries.length ? (
-        <div className="say-list">
-          {data.entries.map((entry) => <SayItem entry={entry} key={entry.id} />)}
-        </div>
-      ) : <div className="empty-state">{data ? '还没有说说。' : '暂时无法加载说说。'}</div>}
+      <PageHeader title="说说" actions={<Link href="/text/say" prefetch={false}>文字版</Link>} />
+      <SayList />
     </div>
   )
 }

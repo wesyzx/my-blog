@@ -1,14 +1,13 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import GalleryMosaic from './GalleryMosaic'
-import type { GalleryMedia, GalleryMeta } from '@/lib/gallery'
+import type { GalleryMedia } from '@/lib/gallery'
+import { GALLERY_PREVIEW_MEDIA_LIMIT, type GalleryPreview } from '@/lib/gallery-preview'
 import { formatItemDate } from '@/lib/format'
 
-const PREVIEW_MEDIA_LIMIT = 7
-
-function previewMedia(album: GalleryMeta): GalleryMedia[] {
+function previewMedia(album: GalleryPreview): GalleryMedia[] {
   if (album.images.length > 0) {
-    return album.images.slice(0, PREVIEW_MEDIA_LIMIT).map((media) => {
+    return album.images.slice(0, GALLERY_PREVIEW_MEDIA_LIMIT).map((media) => {
       // This video predates poster metadata in the album export.
       if (media.kind === 'video' && !media.poster && media.src.split(/[?#]/, 1)[0].endsWith('-4afc5922-cc1f-428b-b37a-dbf51609e075.mov')) {
         return { ...media, poster: '/gallery/video-posters/welcome-to-the-world.webp' }
@@ -24,7 +23,7 @@ function previewMedia(album: GalleryMeta): GalleryMedia[] {
  * 这里保留相册详情页入口，同时让照片在列表页就成为内容本身。
  */
 export default function GalleryMoment({ album, headingLevel = 'h2', dateHeader }: {
-  album: GalleryMeta
+  album: GalleryPreview
   headingLevel?: 'h2' | 'h3' | 'h4'
   dateHeader?: ReactNode
 }) {

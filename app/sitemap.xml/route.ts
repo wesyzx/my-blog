@@ -15,7 +15,8 @@ export async function GET() {
     status: 503, headers: { 'Cache-Control': cacheControl },
   })
 
-  const staticPages = ['', '/archive', '/posts', '/say', '/food', '/gallery', '/workouts', '/shelf', '/message', '/about']
+  // 说说和相册列表改为静态骨架 + 浏览器读数据，文字版保留可被不执行 JS 的爬虫读取的正文索引。
+  const staticPages = ['', '/archive', '/posts', '/say', '/text/say', '/food', '/gallery', '/text/gallery', '/workouts', '/shelf', '/message', '/about']
     .filter((path) => isSectionVisible(path))
     .map((path) => ({ url: `${SITE_URL}${path}`, changeFrequency: 'weekly' as const }))
   const postPages = posts.map((post) => ({ url: `${SITE_URL}/posts/${encodeURIComponent(post.slug)}`, lastModified: post.date }))

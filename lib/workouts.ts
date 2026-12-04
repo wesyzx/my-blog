@@ -1,4 +1,5 @@
 import 'server-only'
+import { fetchUpstream } from '@/lib/fetch-upstream'
 import { normalizeRoutesData, normalizeWorkoutsData } from '@/lib/workouts-schema'
 
 const DEFAULT_ORIGIN = 'https://workouts.215320.xyz'
@@ -81,13 +82,13 @@ function snapshotReader<T>(getUrl: () => URL | null, normalize: (payload: unknow
     const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
     const result = (async (): Promise<SnapshotResult<T>> => {
       try {
-        const response = await fetch(url, {
+        const response = await fetchUpstream(url, {
           cache: 'no-store',
           credentials: 'omit',
           headers: { accept: 'application/json' },
           redirect: 'error',
           signal,
-        })
+        }, 'workouts')
         const data = normalize(await readJson(response))
         if (!data) throw new Error('Invalid snapshot contract')
         return { ok: true, data }

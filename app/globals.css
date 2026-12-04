@@ -159,6 +159,9 @@ button { font: inherit; }
 .pagination a { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); transition: color .15s ease; }
 .pagination a:hover { color: var(--color-accent); }
 .pagination svg { width: 14px; height: 14px; }
+.live-list-pagination button { color: var(--color-text-secondary); cursor: pointer; }
+.live-list-pagination button:hover:enabled { color: var(--color-accent); }
+.live-list-pagination button:disabled { cursor: default; opacity: .4; }
 .empty-state { padding: 36px 0 44px; border-bottom: 1px solid var(--gray-a3); color: var(--color-text-muted); font-size: 14px; text-align: left; }
 
 .about-avatar, .say-avatar { border-radius: 50%; }

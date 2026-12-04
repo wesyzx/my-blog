@@ -22,7 +22,7 @@ const testAlbum = {
 const hidden = { ...testAlbum, id: '736bcfe2-c9c9-4a9a-b313-fa9662fb6533', slug: 'should-remain-withdrawn', aliases: [] }
 const detail = `/gallery/${testAlbum.slug}`
 
-test('one build serves gallery publication and withdrawal from the live manifest', { timeout: 45_000 }, async (t) => {
+test('one build serves gallery publication and withdrawal from the live manifest', { timeout: 65_000 }, async (t) => {
   let albums = [testAlbum, hidden]
   let unreadable = false
   const manifest = createServer((_request, response) => {
@@ -47,7 +47,18 @@ test('one build serves gallery publication and withdrawal from the live manifest
   for (let attempt = 0; attempt < 35; attempt++) {
     try { await get('/about'); break } catch { await delay(150) }
   }
-  for (const route of ['/gallery', '/', '/archive', '/sitemap.xml']) {
+  const [shellStatus, shell] = await get('/gallery')
+  assert.equal(shellStatus, 200)
+  assert.match(shell, /<h1 class="page-title">相册<\/h1>/)
+  assert.match(shell, /href="\/text\/gallery"/)
+  assert.ok(!shell.includes(detail))
+  const [apiStatus, apiBody, apiHeaders] = await get('/api/gallery/list')
+  assert.equal(apiStatus, 200)
+  assert.match(apiHeaders.get('cache-control'), /no-store/)
+  const preview = JSON.parse(apiBody).items.find(({ slug }) => slug === testAlbum.slug)
+  assert.equal(preview.title, testAlbum.title)
+  assert.ok(!('content' in preview) && !('albumId' in preview))
+  for (const route of ['/text/gallery', '/', '/archive', '/sitemap.xml']) {
     const [status, html] = await get(route)
     assert.equal(status, 200, route)
     assert.ok(html.includes(detail), route)
@@ -59,14 +70,21 @@ test('one build serves gallery publication and withdrawal from the live manifest
   const [alias, , headers] = await get('/gallery/live-gallery-legacy')
   assert.equal(alias, 308)
   assert.equal(headers.get('Location'), detail)
+  const edited = { ...testAlbum, title: '实时相册已编辑' }
+  albums = [edited, hidden]
+  await delay(15_100)
+  const updated = JSON.parse((await get('/api/gallery/list'))[1]).items.find(({ slug }) => slug === testAlbum.slug)
+  assert.equal(updated.title, edited.title)
+  assert.match((await get('/text/gallery'))[1], /实时相册已编辑/)
   albums = [hidden]
   await delay(15_100)
-  for (const route of ['/gallery', '/', '/archive', '/sitemap.xml']) assert.ok(!(await get(route))[1].includes(detail), route)
+  assert.doesNotMatch((await get('/api/gallery/list'))[1], /live-gallery-smoke/)
+  for (const route of ['/text/gallery', '/', '/archive', '/sitemap.xml']) assert.ok(!(await get(route))[1].includes(detail), route)
   assert.equal((await get(detail))[0], 404)
   unreadable = true
   await delay(15_100)
-  const [listStatus, list] = await get('/gallery')
+  const [listStatus, list] = await get('/api/gallery/list')
   assert.equal(listStatus, 200)
   assert.ok(list.includes('welcome-to-the-world-4'))
-  assert.ok(!list.includes(detail) && !list.includes(hidden.slug))
+  assert.ok(!list.includes(testAlbum.slug) && !list.includes(hidden.slug))
 })

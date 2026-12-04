@@ -1,19 +1,17 @@
-import type { GalleryMeta } from '@/lib/gallery'
+'use client'
+
+import type { GalleryPreview } from '@/lib/gallery-preview'
 import GalleryMoment from './GalleryMoment'
-import PageHeader from './PageHeader'
+import LiveList from './LiveList'
 
-export default function GalleryList({ albums }: { albums: GalleryMeta[] }) {
+export default function GalleryList() {
   return (
-    <div className="page-shell gallery-page animate-fade-up">
-      <PageHeader title="相册" />
-
-      {albums.length === 0 ? (
-        <div className="empty-state">还没有相册。</div>
-      ) : (
+    <LiveList<GalleryPreview> endpoint="/api/gallery/list" label="相册" empty="还没有相册。">
+      {(albums) => (
         <div className="moment-list">
           {albums.map((album) => <GalleryMoment album={album} key={album.slug} />)}
         </div>
       )}
-    </div>
+    </LiveList>
   )
 }

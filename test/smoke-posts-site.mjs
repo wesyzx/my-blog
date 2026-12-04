@@ -8,6 +8,7 @@ import { Readable } from 'node:stream'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import worker from '../cloudflare/posts/worker.mjs'
+import { assertStreamedList } from './helpers/assert-streamed-list.mjs'
 import { memoryBucket, png, sha256, snapshotOf } from './helpers/say-r2.mjs'
 
 async function listen(server) {
@@ -116,6 +117,15 @@ test('all six post surfaces and attachments update without rebuilding the Next s
     releaseSnapshot()
     controller.abort()
   }
+  let releaseList
+  snapshotGate = new Promise((resolve) => { releaseList = resolve })
+  const filtered = await assertStreamedList({
+    url: site + '/posts?category=' + encodeURIComponent(article.category) + '&page=99',
+    title: '博文', loading: '正在加载博文…', content: detail, release: releaseList,
+  })
+  snapshotGate = undefined
+  assert.ok(/<a[^>]+aria-current="page"[^>]*>验证<\/a>/.test(filtered), 'expected active category in streamed HTML')
+  assert.doesNotMatch(filtered, /aria-label="文章分页"/)
   const surfaces = ['/', '/posts?category=' + encodeURIComponent(article.category), detail, '/rss.xml', '/sitemap.xml', '/archive']
   const pages = await Promise.all(surfaces.map(read))
   for (const [index, page] of pages.entries()) {

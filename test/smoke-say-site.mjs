@@ -27,7 +27,9 @@ test('production say pages prioritize the body and isolate comments across live 
   let redirectHits = 0
   let mediaResponse
   let workerUnavailable = false
+  let snapshotGate
   const api = createServer(async (request, response) => {
+    if (request.url === '/v1/snapshot' && snapshotGate) await snapshotGate
     if (request.url === '/redirect-trap') {
       redirectHits++
       response.writeHead(200, { 'Content-Type': 'image/png' }).end(png)
@@ -73,7 +75,7 @@ test('production say pages prioritize the body and isolate comments across live 
     await delay(150)
   }
   assert.ok(ready, output)
-  assert.match((await page('/say')).html, /暂时无法加载说说/)
+  assert.equal((await page('/api/say/list')).status, 503)
   const put = (pathname, body, precondition) => worker.fetch(new Request(workerOrigin + pathname, {
     method: 'PUT', body, headers: { Authorization: `Bearer ${token}`, ...precondition },
   }), env)
@@ -88,11 +90,28 @@ test('production say pages prioritize the body and isolate comments across live 
   }
   const first = snapshotOf([imageOnly, entry])
   assert.equal((await put('/v1/snapshot', JSON.stringify(first), { 'If-None-Match': '*' })).status, 200)
+  let releaseList
+  snapshotGate = new Promise((resolve) => { releaseList = resolve })
+  try {
+    const shell = await page('/say')
+    assert.match(shell.html, /<h1 class="page-title">说说<\/h1>/)
+    assert.match(shell.html, /href="\/text\/say"/)
+    assert.doesNotMatch(shell.html, /初次发布/)
+  } finally {
+    releaseList()
+    snapshotGate = undefined
+  }
+  const data = await page('/api/say/list')
+  assert.match(data.headers.get('cache-control'), /no-store/)
+  assert.deepEqual(JSON.parse(data.html), { items: [imageOnly, entry], page: 1, totalPages: 1 })
   const home = await page('/')
-  const list = await page('/say')
+  const textIndex = await page('/text/say')
+  assert.match(textIndex.html, /href="\/say\/smoke-say"/)
+  assert.match(textIndex.html, /初次发布/)
+  assert.doesNotMatch(textIndex.html, /<em>纯文本<\/em>/)
   const detail = await page('/say/smoke-say')
   const imageDetail = await page('/say/smoke-image')
-  for (const result of [home, list, detail]) {
+  for (const result of [home, detail]) {
     assert.equal(result.status, 200)
     assert.match(result.headers.get('cache-control'), /no-store/)
     assert.match(result.html, /初次发布/)
@@ -108,25 +127,18 @@ test('production say pages prioritize the body and isolate comments across live 
   assert.doesNotMatch(home.html, /<footer class="say-meta">/)
   assert.doesNotMatch(home.html, /\/say-author-avatar\.jpg/)
   assert.doesNotMatch(home.html, /测试说说/)
-  assert.match(list.html, /href="\/say\/smoke-say#comments"/)
-  assert.match(list.html, /href="\/say\/smoke-image#comments"/)
-  assert.doesNotMatch(list.html, /测试说说|artalk-container/)
-  const textArticle = [...list.html.matchAll(/<article class="say-item">([\s\S]*?)<\/article>/g)]
-    .find((match) => match[1].includes('初次发布'))?.[1]
   const detailArticle = detail.html.match(/<article class="say-item">([\s\S]*?)<\/article>/)?.[1]
-  for (const article of [textArticle, detailArticle]) {
-    assert.ok(article)
-    const layout = ['class="say-avatar"', `class="say-author-name">${AUTHOR_NAME}`, '<time class="say-date"', 'class="prose say-body"', 'class="say-actions"']
-    let position = -1
-    for (const part of layout) {
-      const index = article.indexOf(part)
-      assert.ok(index > position, `Expected ${part} in reading order`)
-      position = index
-    }
-    assert.match(article, /<img(?=[^>]*width="36")(?=[^>]*height="36")(?=[^>]*class="say-avatar")(?=[^>]*src="\/say-author-avatar\.jpg")[^>]*>/)
-    assert.match(article, /<time class="say-date" dateTime="2099-01-01">2099年1月1日<\/time><\/header>/i)
-    assert.doesNotMatch(article, /<a\b[^>]*>\s*<time|src="\/author-avatar\.jpg"/i)
+  assert.ok(detailArticle)
+  const layout = ['class="say-avatar"', `class="say-author-name">${AUTHOR_NAME}`, '<time class="say-date"', 'class="prose say-body"', 'class="say-actions"']
+  let position = -1
+  for (const part of layout) {
+    const index = detailArticle.indexOf(part)
+    assert.ok(index > position, `Expected ${part} in reading order`)
+    position = index
   }
+  assert.match(detailArticle, /<img(?=[^>]*width="36")(?=[^>]*height="36")(?=[^>]*class="say-avatar")(?=[^>]*src="\/say-author-avatar\.jpg")[^>]*>/)
+  assert.match(detailArticle, /<time class="say-date" dateTime="2099-01-01">2099年1月1日<\/time><\/header>/i)
+  assert.doesNotMatch(detailArticle, /<a\b[^>]*>\s*<time|src="\/author-avatar\.jpg"/i)
   assert.equal((await fetch(blog + '/say-author-avatar.jpg')).status, 200)
   assert.match(detailArticle, /href="#comments"/)
   assert.match(detail.html, /<h1 class="sr-only">说说<\/h1>/)
@@ -168,16 +180,19 @@ test('production say pages prioritize the body and isolate comments across live 
   assert.equal((await put('/v1/snapshot', JSON.stringify(edited), { 'If-Match': `"${first.revision}"` })).status, 200)
   const editedPage = await page('/say/smoke-say')
   assert.match(editedPage.html, /立即可见的改动/)
+  assert.match((await page('/api/say/list')).html, /立即可见的改动/)
   assert.equal(commentKey(editedPage.html), commentKey(detail.html))
   const withdrawn = await page(siteMedia)
   assert.equal(withdrawn.status, 404)
   assert.equal(withdrawn.headers.get('cache-control'), 'no-store')
   const empty = snapshotOf([])
   assert.equal((await put('/v1/snapshot', JSON.stringify(empty), { 'If-Match': `"${edited.revision}"` })).status, 200)
-  assert.match((await page('/say')).html, /还没有说说/)
+  assert.deepEqual(JSON.parse((await page('/api/say/list')).html).items, [])
+  assert.doesNotMatch((await page('/text/say')).html, /立即可见的改动/)
   assert.equal((await page('/say/smoke-say')).status, 404)
   assert.doesNotMatch((await page('/')).html, /立即可见的改动/)
   workerUnavailable = true
-  assert.match((await page('/say')).html, /暂时无法加载说说/)
+  assert.equal((await page('/api/say/list')).status, 503)
+  assert.match((await page('/text/say')).html, /暂时无法加载记录/)
   assert.equal((await page('/')).status, 200)
 })

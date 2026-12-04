@@ -2,7 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import Icon from '@/components/Icon'
 import SayBody from '@/components/SayBody'
-import { formatSayDate, SAY_COMMENTS_ANCHOR, sayHref, sayLabel } from '@/lib/say'
+import { formatSayDate, SAY_COMMENTS_ANCHOR, sayHref, sayLabel } from '@/lib/say-display'
 import type { SayEntry } from '@/lib/say-contract.mjs'
 import { AUTHOR_NAME, PROFILE_AVATAR } from '@/lib/site-branding'
 

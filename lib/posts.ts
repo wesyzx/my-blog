@@ -1,4 +1,5 @@
 import 'server-only'
+import { fetchUpstream } from '@/lib/fetch-upstream'
 import { cache } from 'react'
 import { bundleData } from './data-bundle'
 import { decodeRouteSlug } from './slug'
@@ -47,9 +48,9 @@ export const getAllPosts = cache(async (): Promise<Post[] | null> => {
   const origin = getPostsOrigin()
   if (!origin) return null
   try {
-    const response = await fetch(new URL(POSTS_SNAPSHOT_PATH, origin), {
+    const response = await fetchUpstream(new URL(POSTS_SNAPSHOT_PATH, origin), {
       cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(3_000),
-    })
+    }, 'posts')
     if (!response.ok) {
       await response.body?.cancel()
       return null

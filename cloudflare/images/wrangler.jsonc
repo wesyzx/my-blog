@@ -4,6 +4,9 @@
   "compatibility_date": "2026-10-23",
   "workers_dev": true,
   "preview_urls": false,
+  "vars": {
+    "GALLERY_LIVE_PUBLICATION": "1"
+  },
   "routes": [
     {
       "pattern": "img.215320.xyz/*",

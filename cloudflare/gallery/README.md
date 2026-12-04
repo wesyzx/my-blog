@@ -44,15 +44,15 @@ R2 访问密钥只存于 Worker，公开版与个人版快捷指令均不含 R2 
 和视频），重新导入新版“视频同步到博客”后再次上传；也可以在手机上先导出为 H.264
 视频，再发布到新相册。Safari 能播放旧文件不代表其他浏览器也能播放。
 
-上传中的相册不会出现在网站。只有最后的 `/publish` 成功时才进入公开清单；部署
-webhook 失败会撤回公开状态。照片按文件名顺序生成公开的 WebP 变体，灯箱仍可查看
+上传中的相册不会出现在网站。最后的 `/publish` 会将相册加入公开清单。使用部署 webhook 时，
+回调失败会恢复相册原有的发布状态。照片按文件名顺序生成公开的 WebP 变体，灯箱仍可查看
 完整长边版本。`cloudflare/images/` 里的 Worker 负责这些接口和转换。
 
 ## 查看和删除相册
 
 打开 `https://img.215320.xyz/internal/gallery/admin`，输入快捷指令使用的
-`GALLERY_UPLOAD_TOKEN` 后可以查看私密和已发布相册。删除已发布相册时会先隐藏相册并
-触发 EdgeOne 更新；如果部署请求失败，相册和照片会恢复。令牌只保存在当前网页内存中，
+`GALLERY_UPLOAD_TOKEN` 后可以查看私密和已发布相册。删除已发布相册时会先从清单隐藏它，
+再移除媒体。使用部署 webhook 时，回调失败会恢复公开状态并保留照片。令牌只保存在当前网页内存中，
 刷新页面后需要重新输入。
 
 Obsidian 的 `Blog Create` 插件也提供同一个管理入口。令牌只保存在当前 Obsidian 会话内，
@@ -86,8 +86,11 @@ Obsidian 和 iPhone 原图统一放在 `blog-images/blog/obsidian/年/月/`；
 遇到网络错误或超时会最多尝试 3 次。重试后仍不可用时停止本次构建，避免用旧快照覆盖新相册。
 仅本地离线预览可设置 `GALLERY_ALLOW_STALE=1`。
 
-实时发布先部署支持运行时清单的 EdgeOne 站点，再给图片 Worker 设置 `GALLERY_LIVE_PUBLICATION=1`。
-博客运行时读相册清单，成功结果在服务进程内缓存 15 秒。Obsidian 已认领的相册继续以构建时同步的版本为准，包含草稿和删除记录。可用 `GALLERY_LIVE_READ=0` 恢复构建快照，同时关闭图片 Worker 的实时发布并重新构建网站。
+实时发布先部署支持运行时清单的 EdgeOne 站点，再向图片 Worker 设置 `GALLERY_LIVE_PUBLICATION=1`。博客运行时并发读取 `img.guanyan.me` 和 `img.215320.xyz` 的公开清单，在服务进程内缓存成功结果 15 秒。两条入口共享图片 Worker 和 R2。`GALLERY_LIVE_MANIFEST_URL` 可覆盖运行时入口，`GALLERY_MANIFEST_URL` 单独控制构建入口。
+
+公开清单使用 `Cache-Control: no-store`。图片 Worker 分批并发读取 R2 记录，响应中的 `Server-Timing` 指明生成清单的耗时。运行时在 3.5 秒内读不到清单时，仅显示构建快照中的 Obsidian 相册。Obsidian 已认领相册继续以构建快照为准，包含草稿和删除记录。
+
+复核实时发布时，对照首页、相册列表、详情、归档和 sitemap，并确认发布前后的 `/publish-status.json` 构建记录相同。撤下后，等待短缓存过期，再从大陆三网复查详情返回 404。
 
 发布接口在实时模式返回 `stage: manifest_updated`，在部署回调模式返回 `stage: build_requested`。
 `url` 和 `statusUrl` 为状态页，`albumUrl` 是正式相册链接。状态页
@@ -150,9 +153,9 @@ python3 cloudflare/gallery/shortcuts/build.py --personal --media video
 ## 回滚
 
 1. 停止使用快捷指令，不再创建新相册。
-2. 将 `content/source.json` 的 `gallery` 改回 `obsidian`，即可立即排除所有 R2 相册；
-   原有 Obsidian 相册不会受影响。
-3. 如需回滚 Worker，恢复部署前已记录的 Cloudflare Worker 版本。R2 原图与相册记录
+2. 关闭图片 Worker 的 `GALLERY_LIVE_PUBLICATION` 并保留部署 webhook。将 EdgeOne 的 `GALLERY_LIVE_READ` 设为 `0`，使用权威清单重新构建后切换到构建快照，核对现有公开相册和已撤稿链接。
+3. 如需排除所有 R2 相册，将 `content/source.json` 的 `gallery` 改为 `obsidian` 后重新构建。
+4. 如需回滚 Worker，恢复部署前已记录的 Cloudflare Worker 版本。R2 原图与相册记录
    不必删除，方便恢复后继续使用。
 
 ## 验证
@@ -161,4 +164,7 @@ python3 cloudflare/gallery/shortcuts/build.py --personal --media video
 pnpm test --prefix cloudflare/images
 pnpm test --prefix cloudflare/gallery
 node --test test/bundle-data.test.mjs
+node --test test/gallery-live.test.mjs
 ```
+
+完成 hybrid 生产构建后，运行 `node --test test/smoke-gallery-site.mjs`，在同一次构建上验证相册发布和撤下。

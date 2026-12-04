@@ -1,4 +1,4 @@
-import { albumRevision } from '../../../lib/publication-revision.mjs'
+import { albumRevision, galleryManifestRevision } from '../../../lib/publication-revision.mjs'
 import { r2ObjectStem } from '../../../lib/r2-media.mjs'
 import { handleDirectVideoUpload } from './gallery-video-direct.js'
 
@@ -30,6 +30,7 @@ const GALLERY_ALBUM_ROUTE = /^\/internal\/gallery\/albums\/([a-f0-9-]{36})\/(pho
 const GALLERY_ADMIN_ROUTE = /^\/internal\/gallery\/albums\/([a-f0-9-]{36})$/
 const GALLERY_ADMIN_PATH = '/internal/gallery/admin'
 const GALLERY_MANIFEST_PATH = '/webp/gallery-manifest'
+const GALLERY_MANIFEST_READ_CONCURRENCY = 6
 const GALLERY_R2_CLEANUP_PATH = '/internal/gallery/r2-cleanup'
 const R2_CLEANUP_MIN_GRACE_DAYS = 15
 const PRESETS = {
@@ -916,44 +917,56 @@ async function galleryPublicationStatus(request, env, id) {
   })
 }
 
+async function readPublicGalleryAlbum(bucket, key) {
+  const object = await bucket.get(key)
+  if (!object?.body) return null
+  const body = await new Response(object.body).text()
+  try {
+    const album = JSON.parse(body)
+    if (album?.published !== true || !album.id || !album.slug || !album.title
+      || typeof album.date !== 'string' || !Array.isArray(album.images) || !album.images.length) return null
+    return {
+      id: album.id,
+      slug: album.slug,
+      aliases: album.aliases || [],
+      title: album.title,
+      date: album.date,
+      category: album.category || '日常',
+      excerpt: album.excerpt || '',
+      cover: firstImageSource(album),
+      images: album.images.slice()
+        .sort((left, right) => left.order - right.order)
+        .map(normalizeGalleryMedia)
+        .filter(Boolean),
+    }
+  } catch {
+    // One malformed stored record must not hide the rest of the albums.
+    return null
+  }
+}
+
 async function serveGalleryManifest(request, env) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return errorResponse(405, 'Method not allowed', { allow: 'GET, HEAD' })
   }
+  const started = performance.now()
+  const bucket = metadataBucket(env)
+  const entries = await listGalleryAlbums(env)
   const albums = []
-  for (const entry of await listGalleryAlbums(env)) {
-    const object = await metadataBucket(env).get(entry.key)
-    if (!object?.body) continue
-    try {
-      const album = JSON.parse(await new Response(object.body).text())
-      if (!album?.id || !album.slug || !album.title || !Array.isArray(album.images)) continue
-      if (album.published !== true) continue
-      if (!album.images.length) continue
-      albums.push({
-        id: album.id,
-        slug: album.slug,
-        aliases: album.aliases || [],
-        title: album.title,
-        date: album.date,
-        category: album.category || '日常',
-        excerpt: album.excerpt || '',
-        cover: firstImageSource(album),
-        images: album.images.slice()
-          .sort((left, right) => left.order - right.order)
-          .map(normalizeGalleryMedia)
-          .filter(Boolean),
-      })
-    } catch {
-      // One malformed private record must not hide the rest of the albums.
-    }
+  // Stay within Workers' concurrent connection limit while avoiding one R2 round trip per album in series.
+  for (let offset = 0; offset < entries.length; offset += GALLERY_MANIFEST_READ_CONCURRENCY) {
+    const batch = entries.slice(offset, offset + GALLERY_MANIFEST_READ_CONCURRENCY)
+    const records = await Promise.all(batch.map(({ key }) => readPublicGalleryAlbum(bucket, key)))
+    albums.push(...records.filter(Boolean))
   }
   albums.sort((left, right) => right.date.localeCompare(left.date) || left.slug.localeCompare(right.slug))
-  const revision = await sha256Hex(new TextEncoder().encode(JSON.stringify(albums)))
+  const revision = await galleryManifestRevision(albums)
   const body = JSON.stringify({ version: 1, revision, albums, updatedAt: new Date().toISOString() })
   return new Response(request.method === 'HEAD' ? null : body, {
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
+      'server-timing': `gallery_manifest;dur=${Math.round(performance.now() - started)}`,
     },
   })
 }
@@ -1461,16 +1474,15 @@ const worker = {
         ? await serveImage(request, env, url)
         : await serveArchivedImage(request, env, url)
     } catch (error) {
+      const gallery = url.pathname === GALLERY_MANIFEST_PATH || url.pathname.startsWith('/internal/gallery/')
       console.error(JSON.stringify({
-        message: url.pathname.startsWith('/internal/gallery/')
-          ? 'Gallery request failed'
-          : 'Image conversion failed',
+        message: gallery ? 'Gallery request failed' : 'Image conversion failed',
         path: url.pathname,
         error: error instanceof Error ? error.name : 'UnknownError',
       }))
       return errorResponse(
         502,
-        url.pathname.startsWith('/internal/gallery/') ? 'Gallery request failed' : 'Image conversion failed',
+        gallery ? 'Gallery request failed' : 'Image conversion failed',
       )
     }
   },

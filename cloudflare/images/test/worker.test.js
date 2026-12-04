@@ -1098,7 +1098,45 @@ test('live albums publish, verify and withdraw without calling the deploy webhoo
   assert.equal(removed.status, 200)
   assert.equal((await removed.json()).deployTriggered, false)
   assert.equal((await manifest()).revision, empty.revision)
+  assert.equal((await worker.fetch(new Request(`${published.url}?format=json`), gallery.env)).status, 404)
   assert.equal(requests.length, 1)
+})
+
+test('gallery manifest reads paginated R2 records in bounded parallel batches', async (t) => {
+  const keys = Array.from({ length: 8 }, (_, index) => `album-${index}.json`)
+  const gate = Promise.withResolvers()
+  let reads = 0
+  let fail = false
+  const env = { METADATA_BUCKET: {
+    async list({ cursor }) {
+      return cursor ? { objects: keys.slice(4).map((key) => ({ key })) }
+        : { objects: keys.slice(0, 4).map((key) => ({ key })), truncated: true, cursor: 'next' }
+    },
+    async get(key) {
+      reads++
+      await gate.promise
+      if (key === keys[0]) return { body: '{malformed' }
+      if (key === keys[5] && fail) throw new Error('R2 is unavailable')
+      return { body: JSON.stringify({
+        id: key, slug: key, title: key, date: '2026-12-03', published: key === keys[7],
+        images: [{ src: 'https://img.guanyan.me/webp/blog/obsidian/photo.webp', width: 1, height: 1 }],
+      }) }
+    },
+  } }
+  const manifest = () => worker.fetch(new Request('https://images.example/webp/gallery-manifest'), env)
+  const pending = manifest()
+  await new Promise(setImmediate)
+  try { assert.equal(reads, 6) } finally { gate.resolve() }
+  const response = await pending
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.match(response.headers.get('server-timing'), /^gallery_manifest;dur=\d+$/)
+  assert.deepEqual((await response.json()).albums.map(({ id }) => id), [keys[7]])
+  assert.equal(reads, keys.length)
+
+  t.mock.method(console, 'error', () => {})
+  fail = true
+  assert.equal((await manifest()).status, 502)
 })
 
 test('gallery accepts HEIC bytes when the Images binding can decode them', async (t) => {

@@ -41,7 +41,8 @@ export default async function SayDetailPage(props: Props) {
           <h1 className="sr-only">说说</h1>
           <SayItem entry={entry} detail />
           <section id={SAY_COMMENTS_ANCHOR} className="comments-section say-comments" aria-labelledby="say-comments-title" tabIndex={-1}>
-            <h2 id="say-comments-title" className="section-title">评论</h2>
+            {/* 可见的「评论」标题会撑出一条分节线，这里只保留语义标签，视觉标签交给表单下方的计数行 */}
+            <h2 id="say-comments-title" className="section-title sr-only">评论</h2>
             <ArtalkComments pageKey={sayHref(entry.id)} pageTitle={entry.title || sayLabel(entry)} />
           </section>
         </>

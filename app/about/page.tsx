@@ -25,7 +25,7 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
-      <div className="content-divider" />
+      {/* 页头线与 40px 留白已足够断句，这里不再补一条装饰性分割线 */}
       <div className="prose" dangerouslySetInnerHTML={{ __html: micromark(getAboutContent()) }} />
     </div>
   )

@@ -55,6 +55,8 @@
   --space-4: 32px;
   --space-5: 48px;
   --space-6: 72px;
+  /* 板块之间的断句位：介于 48 与 72 之间，评论区、归档热力图用它 */
+  --space-section: 56px;
 }
 
 [data-theme="dark"] {
@@ -124,7 +126,8 @@ button { font: inherit; }
 
 .item { padding: 20px 0 40px; }
 .item:first-of-type { padding-top: 0; }
-.item + .item { border-top: 1px solid var(--gray-a3); }
+/* 条目线统一走 hairline：全站只有「标题线 a4」和「其它线 hairline」两级 */
+.item + .item { border-top: 1px solid var(--color-border-hairline); }
 .item a { color: var(--color-text-primary); text-decoration: none; }
 .item a:hover { color: var(--color-accent); }
 .item-time { display: block; color: var(--color-text-muted); font-size: 14px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
@@ -162,7 +165,8 @@ button { font: inherit; }
 .live-list-pagination button { color: var(--color-text-secondary); cursor: pointer; }
 .live-list-pagination button:hover:enabled { color: var(--color-accent); }
 .live-list-pagination button:disabled { cursor: default; opacity: .4; }
-.empty-state { padding: 36px 0 44px; border-bottom: 1px solid var(--gray-a3); color: var(--color-text-muted); font-size: 14px; text-align: left; }
+/* 空状态只是「这里暂时没有内容」，不再自己收尾画线（分页线或下一个板块已经承担边界） */
+.empty-state { padding: 36px 0 44px; border-bottom: 0; color: var(--color-text-muted); font-size: 14px; text-align: left; }
 
 .about-avatar, .say-avatar { border-radius: 50%; }
 .about-profile { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }
@@ -171,8 +175,9 @@ button { font: inherit; }
 .about-author-info h2 { margin: 0; color: var(--color-text-primary); font-size: 22px; font-weight: 600; line-height: 1.35; }
 .about-page .page-header,
 .about-page .about-profile,
-.about-page .content-divider,
 .about-page .prose { width: min(100%, 680px); margin-left: auto; margin-right: auto; }
+/* 关于页：作者卡与正文之间只留 40px 留白（原来的分割线已删） */
+.about-page .prose { margin-top: 40px; }
 .social-links { display: flex; align-items: center; gap: 14px; }
 .social-links a { display: inline-flex; align-items: center; justify-content: center; color: var(--color-text-muted); transition: color .15s ease, transform .15s ease; }
 .social-links a:hover { color: var(--color-accent); transform: translateY(-1px); }
@@ -180,7 +185,8 @@ button { font: inherit; }
 [data-lightbox-trigger] { cursor: zoom-in; }
 [data-lightbox-trigger]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
 [data-lightbox-trigger][aria-busy="true"] { cursor: progress; }
-.artalk-container { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-border-hairline); }
+/* 评论容器自己不再画线：边界由「评论」标题的下划线（或留言板页头线）承担 */
+.artalk-container { margin-top: 0; padding-top: 0; border-top: 0; }
 .food-cover { position: relative; overflow: hidden; background: var(--color-bg-surface); }
 .food-cover img { object-fit: cover; }
 .cover-badge { position: absolute; bottom: 8px; right: 8px; padding: 2px 7px; color: rgba(255, 255, 255, .94); backdrop-filter: blur(4px); font-size: 10.5px; letter-spacing: .06em; }
@@ -189,7 +195,8 @@ button { font: inherit; }
 .gallery-back { margin-top: var(--space-5); }
 
 .food-section + .food-section { margin-top: var(--space-6); }
-.section-header-row { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--gray-a3); }
+/* 小节标题线属于「标题」这一级，和 .page-header 用同一支笔 */
+.section-header-row { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--gray-a4); }
 .section-header-row .section-title { margin: 0; }
 .section-note { flex-shrink: 0; color: var(--color-text-muted); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
 .food-map { width: 100%; height: 440px; background: var(--color-bg-surface); }
@@ -215,8 +222,12 @@ button { font: inherit; }
 .article-taxonomy a:hover { color: var(--color-accent); }
 .article-cover { position: relative; width: 100%; aspect-ratio: 2 / 1; margin: 2em 0; overflow: hidden; background: var(--color-bg-surface); }
 .article-cover img { object-fit: cover; }
-.comments-section { margin: var(--space-6) 0 var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--color-border-hairline); }
-.detail-gallery { margin-top: 48px; padding-top: 36px; border-top: 1px solid var(--color-border-hairline); }
+/* 评论区：用 56px 留白起头，唯一的边界是「评论」标题下面那条线（线跟着标题走，不再夹标题） */
+.comments-section { margin: var(--space-section) 0 0; padding-top: 0; border-top: 0; }
+.comments-section > .section-title { margin: 0 0 20px; padding-bottom: 10px; border-bottom: 1px solid var(--gray-a4); }
+/* 美食详情的「更多图片」和「评论」用同一套小节头：标题 + 一条下划线，不再靠上边框分隔 */
+.detail-gallery { margin-top: var(--space-section); padding-top: 0; border-top: 0; }
+.detail-gallery > .section-title { margin: 0 0 20px; padding-bottom: 10px; border-bottom: 1px solid var(--gray-a4); }
 .detail-gallery > div { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .detail-gallery a { display: block; overflow: hidden; border-radius: 3px; }
 .detail-gallery img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: var(--radius-image); }
@@ -229,7 +240,7 @@ button { font: inherit; }
 .section-title { margin: 0 0 20px; display: flex; align-items: center; gap: 9px; color: var(--color-text-primary); }
 .section-title svg { width: 18px; height: 18px; }
 .flat-panel { overflow: hidden; background: var(--color-bg-card); }
-.content-divider { height: 1px; margin: 40px 0; background: var(--color-border-hairline); }
+
 .editorial-meta { font-family: var(--font-sans); font-size: 11px; letter-spacing: .12em; color: var(--color-text-hint); text-transform: uppercase; }
 .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-muted); font-size: 13px; letter-spacing: .02em; transition: color .15s ease; }
 .back-link:hover { color: var(--color-accent); }
@@ -341,7 +352,7 @@ button { font: inherit; }
 .workout-stats strong { display: block; margin-top: 4px; color: var(--color-text-primary); font-family: var(--font-serif); font-size: 20px; font-weight: 500; line-height: 1.3; }
 .workout-stats small { color: var(--color-text-muted); font-family: var(--font-sans); font-size: 12px; font-weight: 400; }
 .workout-section { min-width: 0; }
-.workout-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--color-border-hairline); }
+.workout-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--gray-a4); }
 .workout-section-heading h2 { margin: 0; color: var(--color-text-primary); font-size: 13px; font-weight: 600; letter-spacing: .08em; }
 .workout-section-heading span { flex-shrink: 0; }
 .workout-heatmap-scroll { overflow-x: auto; padding: 4px 0 8px; scrollbar-width: thin; scrollbar-color: var(--color-border-default) transparent; }
@@ -368,7 +379,8 @@ button { font: inherit; }
 .workout-map { width: 100%; height: 320px; overflow: hidden; background: var(--color-bg-surface); }
 .workout-map-shell { position: relative; overflow: hidden; background: var(--color-bg-surface); }
 .workout-map-shell > div { position: absolute; inset: 0; }
-.workout-rows { border-top: 1px solid var(--color-border-hairline); }
+/* 表格不再自带上边线：小节标题下面那条线已经是这段的起点（原来两条只隔 14px） */
+.workout-rows { border-top: 0; }
 .workout-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 16px 0; border-bottom: 1px solid var(--color-border-hairline); }
 .workout-row-title { display: flex; flex-direction: column; min-width: 0; }
 .workout-row-title strong { color: var(--color-text-primary); font-size: 14px; font-weight: 500; }
@@ -497,13 +509,14 @@ button { font: inherit; }
 .food-map { border: 0; border-radius: 3px; }
 
 /* 上/下一篇 —— 对齐 ueno 的 .navigation（18px / 700） */
-.post-nav { gap: 2rem; margin-top: 1.5rem; padding: 1.5rem 0; border-top: 1px solid var(--gray-a4); border-bottom: 1px solid var(--gray-a4); }
+/* 翻页块只留上面一条线：下面紧接评论区，再画一条就成「双线夹留白」 */
+.post-nav { gap: 2rem; margin-top: 1.5rem; padding: 1.5rem 0; border-top: 1px solid var(--color-border-hairline); border-bottom: 0; }
 .post-nav-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; color: var(--color-text-muted); }
 .post-nav-title { font-size: 18px; font-weight: 700; color: var(--color-text-primary); line-height: 1.35; }
 .post-nav-item:hover .post-nav-title { color: var(--color-accent); }
 
 /* 页脚 */
-.site-footer { border-top: 1px solid var(--gray-a4); }
+.site-footer { border-top: 1px solid var(--color-border-hairline); }
 
 /* 区块小标题 */
 .section-title { font-size: 13px; font-weight: 600; }
@@ -547,7 +560,7 @@ button { font: inherit; }
   font-size: 14px;
 }
 
-.home-stream > * + * { border-top: 1px solid var(--gray-a3); }
+.home-stream > * + * { border-top: 1px solid var(--color-border-hairline); }
 .home-stream .item:first-of-type { padding-top: 0; }
 .home-stream > .item,
 .home-stream > .moment-item,
@@ -596,6 +609,35 @@ button { font: inherit; }
 .stream-say .say-preview a { color: inherit; }
 .stream-say .say-preview a:hover { color: var(--color-accent); text-decoration: underline; text-underline-offset: .22em; }
 .say-comments { scroll-margin-top: 84px; }
+
+/*
+  评论区（博文 / 美食 / 相册 / 说说 / 留言板共用）—— 一条边界只画一次。
+
+  原本这里有三重分隔：.comments-section 的上边框、.artalk-container 的上边框、
+  再往下是 Artalk 编辑器自己的 1px 描边，三者中间只隔一个 13px 的「评论」标题，
+  同一条分隔被画了两遍，标题反而被夹住。现在改为：
+    1. 正文 → 评论区：56px 留白断句；标题保留，只留「标题 + 下划线」这一条边界；
+    2. 表单：浅底 + 10px 圆角的卡片，只保留「昵称/邮箱/网址」与正文之间的一条 hairline；
+    3. 计数行、空状态：去掉大数字、下拉箭头与 150px 空高，收到 12.5px / 15px 的浅色文字。
+  说说的标题视觉隐藏（sr-only），只留语义、不参与这条边界；留言板没有标题，页头线即边界。
+  选择器统一挂在 .artalk-container .artalk 下，特异性压过 Artalk 后加载的样式表。
+*/
+.artalk-container .artalk .atk-main-editor { margin-bottom: 0; border: 0; border-radius: 10px; background: var(--color-bg-surface); }
+.artalk-container .artalk .atk-main-editor > .atk-header { padding: 6px 16px 0; border-bottom: 1px solid var(--color-border-hairline); }
+.artalk-container .artalk .atk-main-editor > .atk-header input { padding: 10px 4px; background: transparent; font-size: 13.5px; }
+.artalk-container .artalk .atk-main-editor > .atk-textarea-wrap > .atk-textarea { min-height: 104px; padding: 12px 16px 2px; background: transparent; }
+.artalk-container .artalk .atk-main-editor > .atk-bottom { padding: 6px 10px 10px 12px; }
+.artalk-container .artalk .atk-main-editor .atk-send-btn { height: 30px; min-width: 78px; padding: 0 18px; border-radius: var(--radius-control); background: var(--color-accent); color: var(--color-bg-page); font-size: 13.5px; }
+.artalk-container .artalk .atk-list > .atk-list-header { padding: 16px 0 0; }
+.artalk-container .artalk .atk-list > .atk-list-body { min-height: 0; }
+.artalk-container .artalk .atk-list > .atk-list-header .atk-comment-count { font-size: 12.5px; color: var(--color-text-hint); }
+.artalk-container .artalk .atk-list > .atk-list-header .atk-comment-count .atk-comment-count-num { margin-right: 2px; font-size: 12.5px; }
+.artalk-container .artalk .atk-list-no-comment { height: auto; padding: 30px 0 34px; font-size: 15px; letter-spacing: .04em; color: var(--color-text-hint); }
+.artalk-container .artalk .atk-list > .atk-list-footer { margin-top: 6px; text-align: right; }
+.artalk-container .artalk .atk-list > .atk-list-footer .atk-copyright { padding-right: 0; font-size: 11px; color: var(--color-text-hint); opacity: .8; }
+
+/* 说说：标题只留语义，不画「评论」这两个字，也不画它下面的线 */
+.say-comments > .section-title { margin: 0; padding-bottom: 0; border-bottom: 0; }
 .home-stream .gallery-mosaic { margin-top: 18px; }
 
 /* 参考站侧栏是一组连续链接，而不是后台式分组菜单。 */
@@ -621,7 +663,7 @@ button { font: inherit; }
 .moment-list { margin-top: -4px; }
 .moment-item { padding: 20px 0 40px; }
 .moment-item:first-child { padding-top: 0; }
-.moment-item + .moment-item { border-top: 1px solid var(--gray-a3); }
+.moment-item + .moment-item { border-top: 1px solid var(--color-border-hairline); }
 .moment-title {
   margin: 4px 0 14px;
   color: var(--color-text-primary);
@@ -711,7 +753,8 @@ button { font: inherit; }
 }
 
 /* 归档页按年与月分层，但条目继续沿用首页内容语法。 */
-.archive-activity { --activity-1: #a7bca3; --activity-2: #708d6c; --activity-3: #365b33; margin-bottom: 64px; padding-bottom: 32px; border-bottom: 1px solid var(--gray-a4); }
+/* 热力图不再自己收尾画线：下面的年标题自带一条，留 56px 就够断句 */
+.archive-activity { --activity-1: #a7bca3; --activity-2: #708d6c; --activity-3: #365b33; margin-bottom: var(--space-section); padding-bottom: 0; border-bottom: 0; }
 [data-theme="dark"] .archive-activity { --activity-1: #4b6149; --activity-2: #728e6e; --activity-3: #abc5a6; }
 .archive-activity-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
 .archive-activity-heading p { margin: 0; }

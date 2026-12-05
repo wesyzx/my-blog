@@ -117,11 +117,11 @@ async function fetchShelfSnapshot(origin) {
 }
 
 /** 读 KV；冷启动或过期时刷新，刷新本身不阻塞响应。 */
-async function serveShelf(context) {
+async function serveShelf(context, rest) {
   const envName = (context.env && context.env.EDGE_SHELF_KV_BINDING) || 'SHELF_KV'
   const kv = resolveKV(context, envName)
   const origin = shellOrigin(context)
-  if (!kv) return { kv: false, response: await proxySource(context, 'shelf', []) }
+  if (!kv) return { kv: false, response: await proxySource(context, 'shelf', rest) }
 
   let record = null
   try {
@@ -158,7 +158,7 @@ async function serveShelf(context) {
     }
     return { kv: true, response: shelfResponse(body, 'kv-cold', 0) }
   } catch {
-    return { kv: true, response: await proxySource(context, 'shelf', []) }
+    return { kv: true, response: await proxySource(context, 'shelf', rest) }
   }
 }
 
@@ -262,7 +262,7 @@ export default async function onRequest(context) {
 
   if (source === '_probe') return probe(context, url)
   if (source === 'shelf' && rest.join('/') === 'v1/snapshot' && request.method === 'GET') {
-    return (await serveShelf(context)).response
+    return (await serveShelf(context, rest)).response
   }
 
   const target = SOURCES[source]

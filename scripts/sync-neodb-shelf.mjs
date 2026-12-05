@@ -1,5 +1,11 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import {
+  MAX_SHELF_COVER_BYTES, SHELF_MEDIA_PATH, SHELF_SNAPSHOT_PATH,
+  normalizeShelfItem, parseShelfSnapshot, shelfCoverType,
+} from '../lib/shelf-contract.mjs'
 
 try {
   const { default: dotenv } = await import('dotenv')
@@ -48,6 +54,9 @@ const options = {
   replace: flag('replace'),
   includeHidden: flag('include-hidden'),
   prune: flag('prune'),
+  publish: flag('publish'),
+  publishUrl: (arg('publish-url') || process.env.SHELF_PUBLISH_URL || '').replace(/\/$/, ''),
+  publishToken: arg('publish-token') || process.env.SHELF_PUBLISH_TOKEN || '',
 }
 
 const SHELF_STATUS = {
@@ -310,6 +319,112 @@ async function collectSubjects() {
   return { entries, hidden: 0 }
 }
 
+const sha256Hex = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+function publishEndpoint(config) {
+  if (!config.publishUrl) throw new Error('缺少 SHELF_PUBLISH_URL（或 --publish-url=https://shelf.215320.xyz）')
+  if (!config.publishToken) throw new Error('缺少 SHELF_PUBLISH_TOKEN，无法发布书架快照')
+  let endpoint
+  try {
+    endpoint = new URL(config.publishUrl)
+  } catch {
+    throw new Error(`SHELF_PUBLISH_URL 无效：${config.publishUrl}`)
+  }
+  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) {
+    // 本地联调允许 http 回环地址，其余一律要求 https。
+    const loopback = endpoint.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(endpoint.hostname)
+    if (!loopback) throw new Error('SHELF_PUBLISH_URL 必须是 https 地址')
+  }
+  return endpoint.origin
+}
+
+async function readActiveSnapshot(endpoint, config) {
+  const response = await fetch(`${endpoint}${SHELF_SNAPSHOT_PATH}`, {
+    headers: { Authorization: `Bearer ${config.publishToken}` },
+  })
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error(`读取现有书架快照失败：HTTP ${response.status}`)
+  const snapshot = parseShelfSnapshot(await response.json())
+  if (!snapshot) throw new Error('线上书架快照无法解析，停止覆盖')
+  return snapshot
+}
+
+async function putSnapshot(endpoint, snapshot, active, config) {
+  const headers = {
+    Authorization: `Bearer ${config.publishToken}`,
+    'Content-Type': 'application/json',
+  }
+  if (active) headers['If-Match'] = `"${active.revision}"`
+  else headers['If-None-Match'] = '*'
+  return fetch(`${endpoint}${SHELF_SNAPSHOT_PATH}`, {
+    method: 'PUT', headers, body: JSON.stringify(snapshot),
+  })
+}
+
+/**
+ * 把一次同步结果发布成 Worker 上的活动快照。修订号没变时整体跳过，
+ * 条件写入失败（412）只在他人已经写入同一修订号时结束，否则重试一次。
+ * @param {{syncedAt: string, source: string, items: any[]}} payload
+ * @param {{publishUrl: string, publishToken: string, imageDir: string, noImages?: boolean}} config
+ */
+export async function publishShelf(payload, config = options) {
+  if (config.noImages) throw new Error('--publish 需要封面文件，不能同时使用 --no-images')
+  const endpoint = publishEndpoint(config)
+
+  const prepared = []
+  for (const item of payload.items) {
+    const file = path.join(config.imageDir, `${item.id}.jpg`)
+    let bytes
+    try {
+      bytes = await fs.readFile(file)
+    } catch {
+      throw new Error(`封面缺失：${file}（重新运行同步以下载封面）`)
+    }
+    if (!bytes.length || bytes.length > MAX_SHELF_COVER_BYTES) throw new Error(`封面大小不合法：${file}`)
+    const type = shelfCoverType(bytes)
+    if (!type) throw new Error(`封面不是 JPEG/PNG/WebP：${file}`)
+    const digest = sha256Hex(bytes)
+    const normalized = normalizeShelfItem({ ...item, cover: digest })
+    if (!normalized) throw new Error(`条目字段不合法，无法发布：${item.id}`)
+    prepared.push({ item: normalized, digest, bytes, type })
+  }
+
+  const items = prepared.map((entry) => entry.item)
+  const revision = sha256Hex(JSON.stringify(items))
+  let active = await readActiveSnapshot(endpoint, config)
+  if (active?.revision === revision) {
+    console.log(`书架快照未变化（${revision.slice(0, 12)}），跳过发布`)
+    return { published: false, revision }
+  }
+
+  for (const { digest, bytes, type } of prepared) {
+    const response = await fetch(`${endpoint}${SHELF_MEDIA_PATH}${digest}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${config.publishToken}`, 'Content-Type': type },
+      body: bytes,
+    })
+    if (!response.ok) throw new Error(`封面上传失败 HTTP ${response.status}：${digest.slice(0, 12)}`)
+  }
+
+  const snapshot = {
+    version: 1, complete: true, revision,
+    syncedAt: payload.syncedAt, source: payload.source, items,
+  }
+  let response = await putSnapshot(endpoint, snapshot, active, config)
+  if (response.status === 412) {
+    // 有人在我们上传封面期间改过快照；只在修订号仍不同时重试一次。
+    active = await readActiveSnapshot(endpoint, config)
+    if (active?.revision === revision) {
+      console.log(`书架快照已由另一端写入（${revision.slice(0, 12)}），跳过发布`)
+      return { published: false, revision }
+    }
+    response = await putSnapshot(endpoint, snapshot, active, config)
+  }
+  if (!response.ok) throw new Error(`书架快照发布失败 HTTP ${response.status}`)
+  console.log(`书架快照已发布：${items.length} 条，修订 ${revision.slice(0, 12)} -> ${endpoint}`)
+  return { published: true, revision }
+}
+
 async function downloadCover(item, index, total) {
   if (options.noImages) return
   if (!item.coverSource) {
@@ -398,9 +513,13 @@ async function main() {
     `NeoDB 同步完成：新增 ${added}，更新 ${updated}，共 ${items.length} 条` +
       `（书 ${count('book')} / 影 ${count('movie')} / 剧 ${count('tv')} / 乐 ${count('music')}）-> ${options.output}`,
   )
+
+  if (options.publish) await publishShelf(payload)
 }
 
-main().catch((error) => {
-  console.error(`NeoDB 同步失败：${error.message}`)
-  process.exit(1)
-})
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error(`NeoDB 同步失败：${error.message}`)
+    process.exit(1)
+  })
+}

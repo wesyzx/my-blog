@@ -24,6 +24,8 @@ async function authorized(request, secret) {
 export function snapshotWorker({
   bucketBinding, tokenBinding, snapshotPath, mediaPath, digestPattern, snapshotLimit, mediaLimit,
   parseSnapshot, mediaIds, mediaType, storageError, verifyMedia, mediaHeaders = () => ({}),
+  // 修订号默认对 entries 求摘要；书架这类用 items 的快照通过这个选项覆写。
+  revisionPayload = (/** @type {any} */ snapshot) => snapshot.entries,
 }) {
   async function readActive(bucket) {
     const object = await bucket.get(ACTIVE)
@@ -50,7 +52,7 @@ export function snapshotWorker({
     if (!bytes) return error(413, 'Snapshot too large or missing')
     let snapshot
     try { snapshot = parseSnapshot(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))) } catch {}
-    if (!snapshot || await digest(encode.encode(JSON.stringify(snapshot.entries))) !== snapshot.revision) {
+    if (!snapshot || await digest(encode.encode(JSON.stringify(revisionPayload(snapshot)))) !== snapshot.revision) {
       return error(422, 'Invalid or incomplete snapshot')
     }
     const active = await readActive(bucket)

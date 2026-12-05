@@ -1,4 +1,4 @@
-export function fetchUpstream(url: URL, init: RequestInit, source?: 'posts' | 'say' | 'gallery' | 'workouts') {
+export function fetchUpstream(url: URL, init: RequestInit, source?: 'posts' | 'say' | 'gallery' | 'workouts' | 'shelf') {
   if (!source || process.env.BLOG_UPSTREAM_TIMING !== '1') return fetch(url, init)
 
   const start = performance.now()

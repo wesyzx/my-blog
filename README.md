@@ -18,7 +18,7 @@
 
 ## Cloudflare 上的 vinext 版本
 
-`blog.215320.xyz` 由 `blog-vinext` Worker 提供，与 EdgeOne 上的 `guanyan.me` 独立部署。美食路由和内容不进入 vinext 构建。博文、说说和运动通过同账户 Worker 绑定读取；相册和书架随 vinext 构建更新。
+`blog.215320.xyz` 由 `blog-vinext` Worker 提供，与 EdgeOne 上的 `guanyan.me` 独立部署。美食路由和内容不进入 vinext 构建。博文、说说、运动和书架通过同账户 Worker 绑定读取；相册随 vinext 构建更新。
 
 在 Node 22.12+ 或 Node 24 下运行 `npm run build:vinext`。授权 Cloudflare CLI 后，用 `npm run deploy:vinext` 重新构建并发布。运动地图使用构建环境的 `NEXT_PUBLIC_TMAP_KEY`，可选 `NEXT_PUBLIC_TMAP_STYLE_ID`，腾讯地图的 Referer 白名单需包含 `blog.215320.xyz`。
 
@@ -54,8 +54,10 @@ npm run build
 ## 书影音（NeoDB）
 
 书架数据来自 NeoDB（`https://neodb.social`），由 `scripts/sync-neodb-shelf.mjs` 读“读过 / 在读”
-书架的公开标记，写入 `content/shelf.json`，封面下载到 `public/shelf/`。NeoDB 提供条目评分、
-简介和封面，颜色由中文书名哈希生成，没有条目配色字段。
+书架的公开标记。和说说、博文一样，书架走运行时快照：封面按内容哈希上传到 `shelf.215320.xyz`
+后面的 R2，再条件写入一份快照，站点请求时读取，所以同步更新书架不会触发 EdgeOne 构建。
+本地写入的 `content/shelf.json` 和 `public/shelf/` 只用于本地开发和 Worker 不可用时的兜底。
+NeoDB 提供条目评分、简介和封面，颜色由中文书名哈希生成，没有条目配色字段。详见 [书架说明](docs/shelf.md)。
 
 ```bash
 # 先在 https://neodb.social/developer/ 生成 Test Access Token（只显示一次）
@@ -69,7 +71,9 @@ NEODB_TOKEN=... npm run shelf:sync:neodb -- --merge --categories=movie
 `--out=/tmp/shelf.json --images=/tmp/covers` 试跑。豆瓣同步脚本已随数据源迁移删除。
 
 每天 07:15（Asia/Shanghai）由 `.github/workflows/shelf-sync.yml` 在 GitHub Actions 上运行，
-需要仓库 secret `NEODB_TOKEN`；`--prune` 会顺手删掉已移除条目的封面。ECS 不再参与书架同步。
+需要仓库 secret `NEODB_TOKEN`，以及 `SHELF_PUBLISH_TOKEN`（可选 `SHELF_PUBLISH_URL` 变量）；
+`--prune` 会顺手删掉已移除条目的封面。工作流带 `--publish`：同步结果直接上传到 Cloudflare，
+不提交仓库、不触发 EdgeOne 构建。ECS 不再参与书架同步。
 
 ### 手动触发（iPhone 快捷指令）
 

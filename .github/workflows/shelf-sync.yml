@@ -6,8 +6,10 @@ on:
     - cron: '15 23 * * *'
   workflow_dispatch:
 
+# 书架同步只写 Cloudflare 上的快照，不再提交仓库，因此不需要写权限，
+# 也不会因为内容变化触发 EdgeOne 构建。
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: shelf-sync
@@ -24,20 +26,15 @@ jobs:
       - name: Sync NeoDB shelf
         env:
           NEODB_TOKEN: ${{ secrets.NEODB_TOKEN }}
+          SHELF_PUBLISH_URL: ${{ vars.SHELF_PUBLISH_URL || 'https://shelf.215320.xyz' }}
+          SHELF_PUBLISH_TOKEN: ${{ secrets.SHELF_PUBLISH_TOKEN }}
         run: |
           if [ -z "$NEODB_TOKEN" ]; then
             echo "NEODB_TOKEN secret is not set; skipping."
             exit 0
           fi
-          node scripts/sync-neodb-shelf.mjs --replace --prune
-      - name: Commit changes
-        run: |
-          if git diff --quiet -- content/shelf.json public/shelf; then
-            echo "shelf: no changes"
+          if [ -z "$SHELF_PUBLISH_TOKEN" ]; then
+            echo "SHELF_PUBLISH_TOKEN secret is not set; skipping."
             exit 0
           fi
-          git config user.name "wesyzx"
-          git config user.email "wesyzx@users.noreply.github.com"
-          git add -A -- content/shelf.json public/shelf
-          git commit -m "chore(shelf): sync neodb $(date -u +%F)"
-          git push
+          node scripts/sync-neodb-shelf.mjs --replace --prune --publish

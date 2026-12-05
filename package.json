@@ -17,6 +17,8 @@
     "dev": "next dev",
     "prebuild": "node scripts/bundle-data.mjs",
     "build": "next build --webpack",
+    "build:vinext": "node scripts/build-vinext.mjs",
+    "deploy:vinext": "node scripts/build-vinext.mjs --deploy",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit --incremental false",

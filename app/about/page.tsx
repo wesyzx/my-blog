@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { MDXRemote } from 'next-mdx-remote/rsc'
+import { micromark } from 'micromark'
 import { getAboutContent } from '@/lib/about'
 import { createPageMetadata } from '@/lib/metadata'
 import { AUTHOR_NAME, PROFILE_AVATAR } from '@/lib/site-branding'
@@ -26,7 +26,7 @@ export default function AboutPage() {
         </div>
       </section>
       <div className="content-divider" />
-      <div className="prose"><MDXRemote source={getAboutContent()} /></div>
+      <div className="prose" dangerouslySetInnerHTML={{ __html: micromark(getAboutContent()) }} />
     </div>
   )
 }

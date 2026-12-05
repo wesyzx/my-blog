@@ -407,7 +407,8 @@ async function buildBundle() {
 
   const selected = { posts: [], food: [], gallery: [] }
   let galleryControl = null
-  const buildSections = process.env.POSTS_API_URL === '' ? Object.keys(selected) : ['food', 'gallery']
+  const buildSections = (process.env.POSTS_API_URL === '' ? Object.keys(selected) : ['food', 'gallery'])
+    .filter((section) => process.env.BLOG_WORKERS_BUILD !== '1' || section !== 'food')
   const notionSections = buildSections.filter((section) => CONTENT_SOURCES[section] === 'notion')
   if (notionSections.length) {
     let remote

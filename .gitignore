@@ -102,3 +102,4 @@ dmypy.json
 .tmp/
 *.tmp
 *~
+.alma-snapshots

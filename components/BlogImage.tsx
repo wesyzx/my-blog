@@ -13,7 +13,8 @@ type BlogImageProps = Omit<ImageProps, 'loader'> & {
 export default function BlogImage({ src, alt, preset = 'fit', focus = 'auto', unoptimized = false, ...props }: BlogImageProps) {
   if (typeof src !== 'string' || !isBlogImage(src)) return <Image src={src} alt={alt} unoptimized={unoptimized} {...props} />
 
-  const loader = ({ src: source, width }: ImageLoaderProps) => blogImageUrl(source, { preset, width, focus })
+  // vinext passes 0 to a custom loader when a fill image has no explicit width.
+  const loader = ({ src: source, width }: ImageLoaderProps) => blogImageUrl(source, { preset, width: width || 1080, focus })
   const lightboxSource = props['data-lightbox-src']
   return (
     <Image

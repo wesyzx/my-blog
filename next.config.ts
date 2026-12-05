@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  output: 'standalone',
+  output: process.env.BLOG_WORKERS_BUILD === '1' ? undefined : 'standalone',
 }
 
 export default nextConfig

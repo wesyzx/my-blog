@@ -1,3 +1,5 @@
+import { fetchUpstream } from '@/lib/fetch-upstream'
+
 const noStore = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
 
 export async function publicationMedia(request: Request, hash: string, {
@@ -15,7 +17,7 @@ export async function publicationMedia(request: Request, hash: string, {
 
   const timeout = AbortSignal.timeout(8_000)
   try {
-    const upstream = await fetch(new URL(`${path}${hash}`, origin), {
+    const upstream = await fetchUpstream(new URL(`${path}${hash}`, origin), {
       cache: 'no-store',
       redirect: 'error',
       credentials: 'omit',

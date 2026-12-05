@@ -16,6 +16,12 @@
 
 主站和 Worker 分别部署。旧的 `ios/WorkoutSync` 工程已由快捷指令替代，代码保留在 Git 历史中。
 
+## Cloudflare 上的 vinext 版本
+
+`blog.215320.xyz` 由 `blog-vinext` Worker 提供，与 EdgeOne 上的 `guanyan.me` 独立部署。美食路由和内容不进入 vinext 构建。博文、说说和运动通过同账户 Worker 绑定读取；相册和书架随 vinext 构建更新。
+
+在 Node 22.12+ 或 Node 24 下运行 `npm run build:vinext`。授权 Cloudflare CLI 后，用 `npm run deploy:vinext` 重新构建并发布。运动地图使用构建环境的 `NEXT_PUBLIC_TMAP_KEY`，可选 `NEXT_PUBLIC_TMAP_STYLE_ID`，腾讯地图的 Referer 白名单需包含 `blog.215320.xyz`。
+
 ## 本地开发
 
 ```bash

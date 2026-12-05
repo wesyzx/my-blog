@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import GalleryList from '@/components/GalleryList'
 import PageHeader from '@/components/PageHeader'
 import { createPageMetadata } from '@/lib/metadata'
@@ -12,7 +11,7 @@ export const metadata = createPageMetadata({
 export default function GalleryPage() {
   return (
     <div className="page-shell gallery-page animate-fade-up">
-      <PageHeader title="相册" actions={<Link href="/text/gallery" prefetch={false}>文字版</Link>} />
+      <PageHeader title="相册" />
       <GalleryList />
     </div>
   )

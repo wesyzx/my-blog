@@ -335,7 +335,7 @@ button { font: inherit; }
 .category-links a.active, .category-links button.active { border-bottom-color: var(--color-accent); color: var(--color-text-primary); font-weight: 600; }
 
 .workouts-content { display: flex; flex-direction: column; gap: var(--space-6); }
-.workout-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border-hairline); }
+.workout-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
 .workout-stats > div { min-width: 0; }
 .workout-stats span, .workout-section-heading span { display: block; color: var(--color-text-hint); font-family: var(--font-sans); font-size: 10px; letter-spacing: .08em; }
 .workout-stats strong { display: block; margin-top: 4px; color: var(--color-text-primary); font-family: var(--font-serif); font-size: 20px; font-weight: 500; line-height: 1.3; }

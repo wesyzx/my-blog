@@ -31,7 +31,7 @@ export function getAllSiteUpdates(posts: PostMeta[], gallery: GalleryMeta[], say
       kind: 'post',
       title: post.title,
       detail: post.excerpt || undefined,
-      cover: post.cover || undefined,
+      cover: post.cardCover || undefined,
       date: post.date,
       href: `/posts/${encodeURIComponent(post.slug)}`,
     })),

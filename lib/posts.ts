@@ -15,7 +15,10 @@ export interface PostMeta {
   category: string
   tags: string[]
   excerpt: string
+  /** 作者显式设置的封面；没设就是空，文章页不兜底 */
   cover: string
+  /** 列表卡片用的图：显式封面，或正文第一张附件兜底 */
+  cardCover: string
   published: boolean
 }
 
@@ -42,8 +45,12 @@ export function getPostsOrigin() {
 export const getAllPosts = cache(async (): Promise<Post[] | null> => {
   // Local development and explicit overrides can use the bundled content.
   // Keep withdrawn content out when the production Worker is unavailable.
-  // 没设封面的笔记用正文第一张附件兜底，列表卡片就不会是光秃秃的文字。
-  const withCover = (post: Post): Post => ({ ...post, cover: safePostUrl(coverOf(post), true) })
+  // cover 只认作者自己写的封面；没写就在文章页老实不显示，不把正文里的图再放大一遍。
+  // 列表卡片另用 cardCover 兜底，卡片需要图，但不该反过来影响文章页。
+  const withCover = (post: Omit<Post, 'cardCover'>): Post => {
+    const cover = safePostUrl(post.cover, true)
+    return { ...post, cover, cardCover: safePostUrl(coverOf({ cover, content: post.content }), true) }
+  }
 
   if (!configuredPostsUrl()) {
     return (bundleData.posts as Post[]).map(withCover)

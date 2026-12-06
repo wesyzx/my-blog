@@ -6,6 +6,7 @@ import { decodeRouteSlug } from './slug'
 import { MAX_POSTS_SNAPSHOT_BYTES, POSTS_SNAPSHOT_PATH, parsePostsSnapshot } from './posts-contract.mjs'
 import { readLimited } from './read-limited.mjs'
 import { safePostUrl } from './post-markdown.mjs'
+import { coverOf } from './post-cover.mjs'
 
 export interface PostMeta {
   slug: string
@@ -41,8 +42,11 @@ export function getPostsOrigin() {
 export const getAllPosts = cache(async (): Promise<Post[] | null> => {
   // Local development and explicit overrides can use the bundled content.
   // Keep withdrawn content out when the production Worker is unavailable.
+  // 没设封面的笔记用正文第一张附件兜底，列表卡片就不会是光秃秃的文字。
+  const withCover = (post: Post): Post => ({ ...post, cover: safePostUrl(coverOf(post), true) })
+
   if (!configuredPostsUrl()) {
-    return (bundleData.posts as Post[]).map((post) => ({ ...post, cover: safePostUrl(post.cover, true) }))
+    return (bundleData.posts as Post[]).map(withCover)
   }
 
   const origin = getPostsOrigin()
@@ -58,7 +62,7 @@ export const getAllPosts = cache(async (): Promise<Post[] | null> => {
     const bytes = await readLimited(response, MAX_POSTS_SNAPSHOT_BYTES)
     if (!bytes) return null
     const snapshot = parsePostsSnapshot(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)))
-    return snapshot?.entries ?? null
+    return snapshot?.entries.map(withCover) ?? null
   } catch {
     return null
   }

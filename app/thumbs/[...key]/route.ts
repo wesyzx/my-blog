@@ -1,0 +1,71 @@
+import { getStore } from '@edgeone/pages-blob'
+import { THUMB_CACHE_CONTROL, THUMB_MAX_BYTES, THUMB_STORE, parseThumbPath, thumbSourceUrl } from '@/lib/thumbs.mjs'
+
+// Blob 只有 Node SDK；路由必须跑在 Node 运行时，不能是 edge。
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+function store() {
+  return getStore({ name: THUMB_STORE })
+}
+
+function authorized(request: Request) {
+  const token = process.env.THUMBS_TOKEN
+  return !!token && request.headers.get('authorization') === `Bearer ${token}`
+}
+
+function keyFrom(params: Promise<{ key: string[] }>) {
+  return params.then((value) => parseThumbPath(value.key))
+}
+
+export async function GET(_request: Request, { params }: { params: Promise<{ key: string[] }> }) {
+  const parsed = await keyFrom(params)
+  if (!parsed) return new Response('Not found', { status: 404 })
+
+  let blob: Blob | null = null
+  try {
+    blob = await store().get(parsed.key, { type: 'blob' })
+  } catch {
+    blob = null
+  }
+
+  if (!blob) {
+    // 没预热过就回源，让浏览器拿原图，别把请求堵在函数里。
+    const fallback = thumbSourceUrl(parsed.key)
+    return fallback
+      ? new Response(null, { status: 302, headers: { Location: fallback, 'Cache-Control': 'no-store' } })
+      : new Response('Not found', { status: 404 })
+  }
+
+  return new Response(blob, {
+    headers: {
+      'Content-Type': 'image/webp',
+      'Cache-Control': THUMB_CACHE_CONTROL,
+      'X-Thumb': 'blob',
+    },
+  })
+}
+
+/** ECS 发布时逐张推：PUT /thumbs/<width>/<key>，Body 是 WebP 字节。 */
+export async function PUT(request: Request, { params }: { params: Promise<{ key: string[] }> }) {
+  const parsed = await keyFrom(params)
+  if (!parsed) return new Response('Not found', { status: 404 })
+  if (!process.env.THUMBS_TOKEN) return Response.json({ error: 'THUMBS_TOKEN not configured' }, { status: 503 })
+  if (!authorized(request)) return Response.json({ error: 'unauthorized' }, { status: 401 })
+
+  const bytes = await request.arrayBuffer()
+  if (bytes.byteLength === 0) return Response.json({ error: 'empty body' }, { status: 400 })
+  if (bytes.byteLength > THUMB_MAX_BYTES) return Response.json({ error: 'thumb exceeds 1 MB' }, { status: 413 })
+
+  await store().set(parsed.key, bytes, { cacheControl: THUMB_CACHE_CONTROL })
+  return Response.json({ ok: true, key: parsed.key, bytes: bytes.byteLength })
+}
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ key: string[] }> }) {
+  const parsed = await keyFrom(params)
+  if (!parsed) return new Response('Not found', { status: 404 })
+  if (!authorized(request)) return Response.json({ error: 'unauthorized' }, { status: 401 })
+
+  await store().delete(parsed.key)
+  return Response.json({ ok: true, key: parsed.key, deleted: true })
+}

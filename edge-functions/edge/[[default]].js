@@ -1,18 +1,25 @@
 /**
  * EdgeOne 边缘层（试验）。
  *
- * 两个职责：
+ * 三个职责：
  *
  * 1. `/edge/shelf/v1/snapshot` —— 书架快照走 KV 读，不跨境。
  *    KV 里没有、或者过期超过 STALE_MS 时，函数自己去 Cloudflare 拉一次再回填；
  *    回填在 waitUntil 里做，所以除了第一次，读请求都不会等跨境那一趟。
  *    这不是"把 Cloudflare 换成 EdgeOne"，而是"把读缓存放在国内"。
  *
- * 2. `/edge/<source>/<path>` —— 其余读接口的只读代理，作对照和兜底。
+ * 2. `/edge/posts/*` —— 博文正文进 KV，图片继续走 Cloudflare R2。
+ *    全量快照按"索引 + 每篇一个 key"拆开（KV 单 value 只有 1 MB 量级）：
+ *      posts/index        列表页要的元数据
+ *      posts/post/<slug>  单篇正文
+ *    对外仍然提供 `/v1/snapshot`，由索引和单篇拼回去，站点侧不用改契约。
  *
- * 3. `/edge/_probe` —— 现场自检：KV 绑定是否就位、读写是否可用、缓存是否命中。
+ * 3. `/edge/<source>/<path>` —— 其余读接口的只读代理，作对照和兜底。
  *
- * KV 绑定名默认 `SHELF_KV`，可以用环境变量 EDGE_SHELF_KV_BINDING 改名。
+ * 4. `/edge/_probe` —— 现场自检：KV 绑定是否就位、读写是否可用、缓存是否命中。
+ *
+ * KV 绑定名默认 `SHELF_KV` / `POSTS_KV`，可以用环境变量
+ * EDGE_SHELF_KV_BINDING / EDGE_POSTS_KV_BINDING 改名。
  * 绑定对象可能是全局变量，也可能挂在 context.env 上，两种都探。
  */
 
@@ -26,6 +33,13 @@ const SOURCES = {
 
 const SHELF_KEY = 'shelf/snapshot'
 const SHELF_HOST = 'https://shelf.215320.xyz'
+const POSTS_INDEX_KEY = 'posts/index'
+const POSTS_POST_PREFIX = 'posts/post/'
+const POSTS_HOST = 'https://posts.215320.xyz'
+const POSTS_FRESH_MS = 5 * 60 * 1000
+const POSTS_STALE_MS = 24 * 60 * 60 * 1000
+const MAX_POST_VALUE_BYTES = 1024 * 1024
+const POST_SLUG = /^[^\u0000-\u001f\u007f/\\?#%]{1,200}$/u
 const FRESH_MS = 60 * 1000
 const STALE_MS = 6 * 60 * 60 * 1000
 const CACHE_NAME = 'edge-read-proxy'
@@ -58,6 +72,85 @@ async function kvPutText(kv, key, text) {
   if (typeof kv.put === 'function') return await kv.put(key, text)
   if (typeof kv.set === 'function') return await kv.set(key, text)
   throw new Error('KV binding exposes neither put() nor set()')
+}
+
+async function kvDeleteKey(kv, key) {
+  if (typeof kv.delete === 'function') return await kv.delete(key)
+  if (typeof kv.remove === 'function') return await kv.remove(key)
+  throw new Error('KV binding exposes no delete()')
+}
+
+function postsOrigin(context) {
+  return (context.env && context.env.EDGE_ORIGIN_POSTS) || POSTS_HOST
+}
+
+function postsKV(context) {
+  return resolveKV(context, (context.env && context.env.EDGE_POSTS_KV_BINDING) || 'POSTS_KV')
+}
+
+function isPostSlug(value) {
+  return typeof value === 'string' && POST_SLUG.test(value) && value !== '.' && value !== '..'
+}
+
+function postKey(slug) {
+  return `${POSTS_POST_PREFIX}${slug}`
+}
+
+/** 只做结构检查：字段合法性由发布侧的 posts-contract 把关，边缘层不重复实现。 */
+function readPostsSnapshot(value) {
+  const snapshot = /** @type {any} */ (value)
+  if (!snapshot || snapshot.version !== 1 || snapshot.complete !== true ||
+      typeof snapshot.revision !== 'string' || !Array.isArray(snapshot.entries)) return null
+  const slugs = new Set()
+  for (const entry of snapshot.entries) {
+    if (!entry || !isPostSlug(entry.slug) || slugs.has(entry.slug) ||
+        typeof entry.content !== 'string' || typeof entry.title !== 'string') return null
+    slugs.add(entry.slug)
+  }
+  return snapshot
+}
+
+function postsIndex(snapshot) {
+  return {
+    version: 1,
+    complete: true,
+    revision: snapshot.revision,
+    updatedAt: Date.now(),
+    entries: snapshot.entries.map(({ slug, title, date, category, tags, excerpt, cover, published }) => ({
+      slug, title, date, category, tags, excerpt, cover, published,
+    })),
+  }
+}
+
+/** 拆成索引 + 每篇一个 key，分批写，避免一次性打爆 KV 并发。 */
+async function storePostsSnapshot(kv, snapshot) {
+  const index = postsIndex(snapshot)
+  const pairs = [
+    [POSTS_INDEX_KEY, JSON.stringify({ fetchedAt: index.updatedAt, body: JSON.stringify(index) })],
+    ...snapshot.entries.map((entry) => [
+      postKey(entry.slug),
+      JSON.stringify({ updatedAt: index.updatedAt, body: JSON.stringify(entry) }),
+    ]),
+  ]
+  for (let offset = 0; offset < pairs.length; offset += 6) {
+    await Promise.all(pairs.slice(offset, offset + 6).map(([key, value]) => kvPutText(kv, key, value)))
+  }
+}
+
+/** 写了就不等：有 waitUntil 就丢进去，没有就同步等（本地测试会走这条）。 */
+function storeInBackground(context, kv, snapshot) {
+  const task = storePostsSnapshot(kv, snapshot).catch(() => {})
+  if (typeof context.waitUntil === 'function') context.waitUntil(task)
+  return task
+}
+
+async function fetchPostsSnapshot(context) {
+  const response = await fetch(new URL('/v1/snapshot', postsOrigin(context)).toString(), {
+    headers: { Accept: 'application/json', 'User-Agent': 'guanyan-edge-posts/0.1' },
+    redirect: 'follow',
+  })
+  if (!response.ok) throw new Error(`upstream ${response.status}`)
+  return readPostsSnapshot(JSON.parse(await response.text()))
 }
 
 function json(data, status = 200, extra = {}) {
@@ -162,6 +255,191 @@ async function serveShelf(context, rest) {
   }
 }
 
+/* ---------------- 博文：正文进 KV，图片留在 R2 ---------------- */
+
+function postsResponse(body, source, extra = {}) {
+  return new Response(body, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      // 新鲜度由 KV 记录里的时间决定，别让 CDN 再缓存一层。
+      'Cache-Control': 'no-store',
+      'X-Edge-Posts': source,
+      ...extra,
+    },
+  })
+}
+
+function readRecord(raw) {
+  if (!raw) return null
+  try {
+    const record = JSON.parse(raw)
+    if (!record || typeof record.body !== 'string') return null
+    return record
+  } catch {
+    return null
+  }
+}
+
+/** 从 Cloudflare 拉全量快照，拆成索引和单篇写进 KV。 */
+async function refreshPosts(context, kv) {
+  const snapshot = await fetchPostsSnapshot(context)
+  if (!snapshot) throw new Error('invalid posts snapshot')
+  if (kv) await storePostsSnapshot(kv, snapshot)
+  return { snapshot, index: postsIndex(snapshot) }
+}
+
+async function servePostsIndex(context) {
+  const kv = postsKV(context)
+  let record = null
+  if (kv) {
+    try {
+      record = readRecord(await kvGetText(kv, POSTS_INDEX_KEY))
+    } catch {
+      record = null
+    }
+    const age = record ? Date.now() - Number(record.fetchedAt || 0) : Infinity
+    if (record && age <= POSTS_STALE_MS) {
+      if (age > POSTS_FRESH_MS && typeof context.waitUntil === 'function') {
+        context.waitUntil(refreshPosts(context, kv).catch(() => {}))
+      }
+      return postsResponse(record.body, age <= POSTS_FRESH_MS ? 'kv' : 'kv-stale', {
+        'X-Edge-Posts-Age': String(Math.round(age / 1000)),
+      })
+    }
+  }
+
+  // 没有索引：取一次快照，先把列表吐出去，落 KV 的事交给 waitUntil。
+  try {
+    const snapshot = await fetchPostsSnapshot(context)
+    if (!snapshot) throw new Error('invalid posts snapshot')
+    if (kv) storeInBackground(context, kv, snapshot)
+    return postsResponse(JSON.stringify(postsIndex(snapshot)), 'kv-cold')
+  } catch {
+    return json({ error: 'posts unavailable' }, 502)
+  }
+}
+
+async function servePostsPost(context, slug) {
+  if (!isPostSlug(slug)) return json({ error: 'invalid post slug' }, 400)
+  const kv = postsKV(context)
+  if (kv) {
+    try {
+      const record = readRecord(await kvGetText(kv, postKey(slug)))
+      if (record) {
+        return postsResponse(record.body, 'kv', {
+          'X-Edge-Posts-Age': String(Math.round((Date.now() - Number(record.updatedAt || 0)) / 1000)),
+        })
+      }
+    } catch {
+      // 读失败就当没命中，走下面的一次性回源。
+    }
+  }
+
+  try {
+    const snapshot = await fetchPostsSnapshot(context)
+    if (!snapshot) throw new Error('invalid posts snapshot')
+    const entry = snapshot.entries.find((post) => post.slug === slug)
+    if (!entry) return json({ error: 'post not found' }, 404)
+    if (kv) {
+      const task = storeInBackground(context, kv, snapshot)
+      if (typeof context.waitUntil !== 'function') await task
+    }
+    return postsResponse(JSON.stringify(entry), 'kv-cold')
+  } catch {
+    return json({ error: 'posts unavailable' }, 502)
+  }
+}
+
+/** 老契约：把索引和各篇拼回一份快照，站点侧不用改读法。 */
+async function servePostsSnapshot(context) {
+  const kv = postsKV(context)
+  if (!kv) return proxySource(context, 'posts', ['v1', 'snapshot'])
+
+  let index = null
+  try {
+    const record = readRecord(await kvGetText(kv, POSTS_INDEX_KEY))
+    if (record) index = JSON.parse(record.body)
+  } catch {
+    index = null
+  }
+
+  if (index && Array.isArray(index.entries)) {
+    const raws = await Promise.all(index.entries.map((entry) =>
+      kvGetText(kv, postKey(entry.slug)).catch(() => null)))
+    const records = raws.map(readRecord)
+    if (records.every((record) => record != null)) {
+      try {
+        const entries = records.map((record) => JSON.parse(record.body))
+        const body = JSON.stringify({ version: 1, complete: true, revision: index.revision, entries })
+        return postsResponse(body, 'kv-stitched', { 'X-Edge-Posts-Count': String(entries.length) })
+      } catch {
+        // 有坏值就整份重建。
+      }
+    }
+  }
+
+  try {
+    const { snapshot } = await refreshPosts(context, kv)
+    return postsResponse(JSON.stringify(snapshot), 'kv-cold')
+  } catch {
+    return proxySource(context, 'posts', ['v1', 'snapshot'])
+  }
+}
+
+function postsAuthorized(context) {
+  const token = context.env && context.env.EDGE_POSTS_TOKEN
+  if (!token) return false
+  return context.request.headers.get('authorization') === `Bearer ${token}`
+}
+
+async function readJsonBody(context) {
+  const text = await context.request.text()
+  const bytes = new TextEncoder().encode(text).length
+  if (bytes > MAX_POST_VALUE_BYTES) return { status: 413, error: `value exceeds ${MAX_POST_VALUE_BYTES} bytes` }
+  try {
+    return { text, value: JSON.parse(text) }
+  } catch {
+    return { status: 400, error: 'invalid JSON' }
+  }
+}
+
+/** 发布侧逐篇推：PUT admin/index、PUT/DELETE admin/post/<slug>。 */
+async function handlePostsAdmin(context, method, kind, slug) {
+  if (!postsAuthorized(context)) return json({ error: 'unauthorized' }, 401)
+  const kv = postsKV(context)
+  if (!kv) return json({ error: 'POSTS_KV not bound' }, 503)
+
+  if (kind === 'index') {
+    if (method !== 'PUT') return json({ error: 'method not allowed' }, 405)
+    const body = await readJsonBody(context)
+    if (body.error) return json({ error: body.error }, body.status)
+    const index = body.value
+    if (!index || index.version !== 1 || typeof index.revision !== 'string' || !Array.isArray(index.entries)) {
+      return json({ error: 'invalid index' }, 400)
+    }
+    if (!index.entries.every((entry) => entry && isPostSlug(entry.slug))) return json({ error: 'invalid index entry' }, 400)
+    await kvPutText(kv, POSTS_INDEX_KEY, JSON.stringify({ fetchedAt: Date.now(), body: body.text }))
+    return json({ ok: true, key: POSTS_INDEX_KEY, posts: index.entries.length })
+  }
+
+  if (!isPostSlug(slug)) return json({ error: 'invalid post slug' }, 400)
+  if (method === 'DELETE') {
+    await kvDeleteKey(kv, postKey(slug))
+    return json({ ok: true, key: postKey(slug), deleted: true })
+  }
+  if (method !== 'PUT') return json({ error: 'method not allowed' }, 405)
+
+  const body = await readJsonBody(context)
+  if (body.error) return json({ error: body.error }, body.status)
+  const entry = body.value
+  if (!entry || entry.slug !== slug || typeof entry.content !== 'string' || typeof entry.title !== 'string') {
+    return json({ error: 'invalid post' }, 400)
+  }
+  await kvPutText(kv, postKey(slug), JSON.stringify({ updatedAt: Date.now(), body: body.text }))
+  return json({ ok: true, key: postKey(slug), bytes: new TextEncoder().encode(body.text).length })
+}
+
 async function proxySource(context, source, rest) {
   const url = new URL(context.request.url)
   const target = SOURCES[source]
@@ -224,6 +502,19 @@ async function probe(context, url) {
       bound: !!kv,
       methods: kv ? ['get', 'put', 'set', 'delete', 'list'].filter((name) => typeof kv[name] === 'function') : [],
     },
+    posts: (() => {
+      const postsBinding = postsKV(context)
+      const bindingName = (context.env && context.env.EDGE_POSTS_KV_BINDING) || 'POSTS_KV'
+      return {
+        bindingName,
+        bound: !!postsBinding,
+        // 只看有没有配，不回显 token 本身。
+        writeConfigured: !!((context.env && context.env.EDGE_POSTS_TOKEN)),
+        methods: postsBinding
+          ? ['get', 'put', 'set', 'delete', 'list'].filter((name) => typeof postsBinding[name] === 'function')
+          : [],
+      }
+    })(),
     now: new Date().toISOString(),
   }
 
@@ -263,6 +554,35 @@ export default async function onRequest(context) {
   if (source === '_probe') return probe(context, url)
   if (source === 'shelf' && rest.join('/') === 'v1/snapshot' && request.method === 'GET') {
     return (await serveShelf(context, rest)).response
+  }
+
+  if (source === 'posts') {
+    const path = rest.join('/')
+    const readable = request.method === 'GET' || request.method === 'HEAD'
+    if (readable && path === 'v1/index') return servePostsIndex(context)
+    if (readable && path === 'v1/snapshot') return servePostsSnapshot(context)
+    if (readable && rest[0] === 'v1' && rest[1] === 'post' && rest.length === 3) {
+      let slug = rest[2]
+      try {
+        slug = decodeURIComponent(slug)
+      } catch {
+        return json({ error: 'invalid post slug' }, 400)
+      }
+      return servePostsPost(context, slug)
+    }
+    if (rest[0] === 'admin') {
+      if (path === 'admin/index') return handlePostsAdmin(context, request.method, 'index', '')
+      if (rest[1] === 'post' && rest.length === 3) {
+        let slug = rest[2]
+        try {
+          slug = decodeURIComponent(slug)
+        } catch {
+          return json({ error: 'invalid post slug' }, 400)
+        }
+        return handlePostsAdmin(context, request.method, 'post', slug)
+      }
+      return json({ error: 'unknown admin route' }, 404)
+    }
   }
 
   const target = SOURCES[source]

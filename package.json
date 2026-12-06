@@ -31,6 +31,7 @@
     "deploy": "node scripts/trigger-deploy.mjs"
   },
   "dependencies": {
+    "@edgeone/pages-blob": "^0.0.21",
     "@mapbox/polyline": "^1.2.1",
     "@notionhq/client": "^5.22.0",
     "@tailwindcss/typography": "^0.5.19",

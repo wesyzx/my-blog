@@ -7,7 +7,7 @@
  *
  *   THUMBS_TOKEN=... node scripts/thumb-upload.mjs [--dry-run] [--widths=640,1200]
  */
-import { THUMB_WIDTHS, thumbKeyFromCover } from '../lib/thumbs.mjs'
+import { THUMB_WIDTHS, thumbKeyFromCover, thumbSourceUrl } from '../lib/thumbs.mjs'
 
 const SITE = (process.env.THUMBS_URL || 'https://guanyan.me').replace(/\/+$/, '')
 const POSTS = (process.env.POSTS_API_URL || 'https://posts.215320.xyz').replace(/\/+$/, '')
@@ -24,25 +24,23 @@ if (!WIDTHS.every((width) => THUMB_WIDTHS.includes(width))) {
   process.exit(2)
 }
 
-/** 封面地址可能是站内相对路径，转成绝对地址再交给 cdn-cgi/image。 */
-function absolute(src) {
-  if (src.startsWith('/posts/media/')) return `${POSTS}/v1/media/${src.slice('/posts/media/'.length)}`
-  if (src.startsWith('/')) return `https://guanyan.me${src}`
-  return src
-}
-
-function resizeUrl(src, width) {
-  return `${IMAGE_RESIZE}/cdn-cgi/image/width=${width},format=webp,quality=${QUALITY}/${absolute(src)}`
+/** 回源地址统一从 key 推出来：cdn-cgi/image 只吃同 zone（215320.xyz）的源。 */
+function resizeUrl(key, width) {
+  const source = thumbSourceUrl(key)
+  if (!source) return null
+  return `${IMAGE_RESIZE}/cdn-cgi/image/width=${width},format=webp,quality=${QUALITY}/${source}`
 }
 
 async function uploadOne(src, width) {
   const key = thumbKeyFromCover(src, width)
   if (!key) return { skipped: true }
+  const url = resizeUrl(key, width)
+  if (!url) return { skipped: true }
   const target = `${SITE}/thumbs/${key}`
-  if (DRY_RUN) return { key, target, url: resizeUrl(src, width), dryRun: true }
+  if (DRY_RUN) return { key, target, url, dryRun: true }
 
   const started = Date.now()
-  const resized = await fetch(resizeUrl(src, width), { headers: { Accept: 'image/webp' } })
+  const resized = await fetch(url, { headers: { Accept: 'image/webp' } })
   if (!resized.ok) throw new Error(`resize ${resized.status} for ${src}`)
   const bytes = await resized.arrayBuffer()
   const put = await fetch(target, {

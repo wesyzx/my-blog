@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseThumbPath, thumbKeyFromCover, thumbSourceUrl } from '../lib/thumbs.mjs'
+import { parseThumbPath, thumbKeyFromCover, thumbSourceUrl, thumbSources } from '../lib/thumbs.mjs'
 
 const digest = 'a'.repeat(64)
 const blogKey = ['blog', 'obsidian', '2026', '10', 'x.webp'].join('/')
@@ -26,7 +26,7 @@ test('回源地址：博文附件回 R2，相册图回 img worker', () => {
   assert.equal(thumbSourceUrl(`640/posts/${digest}.webp`), `https://posts.215320.xyz/v1/media/${digest}`)
   assert.equal(
     thumbSourceUrl(`640/${blogKey}`),
-    `https://img.guanyan.me/webp/${blogKey}`,
+    `https://img.215320.xyz/webp/${blogKey}`,
   )
   assert.equal(thumbSourceUrl('640/elsewhere/x.webp'), null)
 })
@@ -44,4 +44,19 @@ test('从封面地址推 key', () => {
   assert.equal(thumbKeyFromCover('https://example.com/cover.jpg', 640), null)
   assert.equal(thumbKeyFromCover(`/posts/media/${digest}`, 750), null)
   assert.equal(thumbKeyFromCover('', 640), null)
+})
+
+test('封面 srcset 逐段编码，外部图继续用原方案', () => {
+  assert.deepEqual(thumbSources(`/posts/media/${digest}`), {
+    src: `/thumbs/640/posts/${digest}.webp`,
+    srcSet: `/thumbs/640/posts/${digest}.webp 640w, /thumbs/1200/posts/${digest}.webp 1200w`,
+  })
+
+  const name = '中文 名.webp'
+  const local = thumbSources(`https://img.guanyan.me/webp/blog/obsidian/2026/10/${name}`)
+  assert.ok(local)
+  assert.ok(local.src.endsWith(`/${encodeURIComponent(name)}`))
+
+  assert.equal(thumbSources('https://example.com/cover.jpg'), null)
+  assert.equal(thumbSources(''), null)
 })

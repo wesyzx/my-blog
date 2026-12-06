@@ -59,18 +59,15 @@
 3. **`/cdn-cgi/image` 只吃同 zone 的源**：`img.guanyan.me` 是另一个 zone，直接 403
    （`cf-not-resized`）。源地址统一改写成 `img.215320.xyz` / `posts.215320.xyz` 才有 200。
 
-### 下一步
+### 上线状态
 
-1. 列表页封面切 `srcset` 到 `/thumbs/640|1200/...`，未命中自动 302 回原图，可以灰度；
-2. 把 `scripts/thumb-upload.mjs` 挂进 ECS 的 posts 定时任务（需要 root-only 的 `THUMBS_TOKEN`）；
-3. 观察一周 Blob 传输量，确认 10 GB/月够用。
+- 列表页封面已切到 `/thumbs/640|1200/...` 的 `srcset`（`components/PostCover.tsx`），
+  只有 640 / 1200 两档都推算得出来才走 Blob，其余情况继续用原来的图。
+- 实测：命中 `200 + X-Thumb: blob`，未命中 2.9 秒后 302 回原图（不再 504）。
+- 剩下的：把 `scripts/thumb-upload.mjs` 挂进 ECS 的 posts 定时任务（token 放 root-only 配置），
+  以及观察一周 Blob 传输量。现在博文快照是空的，所以还没有封面需要预热。
 
 量级：一页 10 张 640 缩略图约 150～300 KB，10 GB/月够 3～6 万次列表浏览。
 只放封面缩略图，正文大图继续留在 R2。
-
-### 还没做的
-
-- 列表页还没切到 `/thumbs`；等 Blob 实测通过再接 `srcset`，未命中的 key 会 302 回原图。
-- ECS 定时任务里还没挂 `thumb-upload.mjs`，等验收数字出来再挂，避免白跑流量。
 
 ## 十一、一句话总结

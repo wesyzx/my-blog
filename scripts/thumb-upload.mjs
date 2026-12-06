@@ -7,6 +7,7 @@
  *
  *   THUMBS_TOKEN=... node scripts/thumb-upload.mjs [--dry-run] [--widths=640,1200]
  */
+import { coverOf } from '../lib/post-cover.mjs'
 import { THUMB_WIDTHS, thumbKeyFromCover, thumbSourceUrl } from '../lib/thumbs.mjs'
 
 const SITE = (process.env.THUMBS_URL || 'https://guanyan.me').replace(/\/+$/, '')
@@ -64,8 +65,10 @@ async function main() {
 
   const jobs = []
   for (const post of entries) {
-    if (!post.cover) continue
-    for (const width of WIDTHS) jobs.push({ src: post.cover, width, slug: post.slug })
+    // 和站点一致：没写封面就用正文第一张图。
+    const cover = coverOf(post)
+    if (!cover) continue
+    for (const width of WIDTHS) jobs.push({ src: cover, width, slug: post.slug })
   }
 
   let uploaded = 0

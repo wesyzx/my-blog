@@ -63,6 +63,9 @@
 
 - 列表页封面已切到 `/thumbs/640|1200/...` 的 `srcset`（`components/PostCover.tsx`），
   只有 640 / 1200 两档都推算得出来才走 Blob，其余情况继续用原来的图。
+- 没写 `cover` 的笔记用**正文第一张附件**兜底（`lib/post-cover.mjs`），
+  预热脚本 `scripts/thumb-upload.mjs` 用同一套规则，所以列表卡片不会没图。
+  实测第一篇：原图 116 KB / TTFB 1.6 s → 缩略图 37.6 KB / TTFB 0.6 s。
 - 实测：命中 `200 + X-Thumb: blob`，未命中 2.9 秒后 302 回原图（不再 504）。
 - 剩下的：把 `scripts/thumb-upload.mjs` 挂进 ECS 的 posts 定时任务（token 放 root-only 配置），
   以及观察一周 Blob 传输量。现在博文快照是空的，所以还没有封面需要预热。

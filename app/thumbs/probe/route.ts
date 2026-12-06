@@ -28,6 +28,7 @@ async function attempt(name: string, run: () => Promise<unknown>, ms = 8000) {
 }
 
 export async function GET() {
+  const store = () => getStore({ name: 'blog-thumbs' })
   const result = {
     runtime: {
       node: process.version,
@@ -41,7 +42,10 @@ export async function GET() {
     checks: [
       await attempt('sts-reachable', () => fetch('https://blob-sts.edgeone.site/', { method: 'POST' }), 8000),
       await attempt('listStores', () => listStores({}), 8000),
-      await attempt('get', () => getStore({ name: 'blog-thumbs' }).get('probe/marker', { type: 'text' }), 8000),
+      await attempt('set', () => store().set('probe/marker', 'ok', { cacheControl: 'no-store' }), 10000),
+      await attempt('get-text', () => store().get('probe/marker', { type: 'text' }), 8000),
+      await attempt('get-missing', () => store().get('probe/nothing', { type: 'text' }), 8000),
+      await attempt('get-blob', () => store().get('probe/marker', { type: 'blob' }), 8000),
     ],
   }
   return Response.json(result, { headers: { 'Cache-Control': 'no-store' } })

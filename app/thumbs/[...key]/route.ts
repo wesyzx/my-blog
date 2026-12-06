@@ -9,6 +9,19 @@ function store() {
   return getStore({ name: THUMB_STORE })
 }
 
+/** Blob SDK 在空命名空间上会挂住不返回，给它一个上限，超时就当没命中。 */
+async function withDeadline<T>(promise: Promise<T>, ms: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`blob deadline ${ms} ms`)), ms)
+  })
+  try {
+    return await Promise.race([promise, timeout])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 function authorized(request: Request) {
   const token = process.env.THUMBS_TOKEN
   return !!token && request.headers.get('authorization') === `Bearer ${token}`
@@ -24,7 +37,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ key
 
   let blob: Blob | null = null
   try {
-    blob = await store().get(parsed.key, { type: 'blob' })
+    blob = await withDeadline(store().get(parsed.key, { type: 'blob' }), 2500)
   } catch {
     blob = null
   }
@@ -57,7 +70,11 @@ export async function PUT(request: Request, { params }: { params: Promise<{ key:
   if (bytes.byteLength === 0) return Response.json({ error: 'empty body' }, { status: 400 })
   if (bytes.byteLength > THUMB_MAX_BYTES) return Response.json({ error: 'thumb exceeds 1 MB' }, { status: 413 })
 
-  await store().set(parsed.key, bytes, { cacheControl: THUMB_CACHE_CONTROL })
+  try {
+    await withDeadline(store().set(parsed.key, bytes, { cacheControl: THUMB_CACHE_CONTROL }), 15000)
+  } catch (error) {
+    return Response.json({ error: String((error as Error)?.message ?? error) }, { status: 504 })
+  }
   return Response.json({ ok: true, key: parsed.key, bytes: bytes.byteLength })
 }
 

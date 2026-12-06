@@ -288,6 +288,7 @@ button { font: inherit; }
 .footer-tech-edgeone svg path { fill: none; stroke: #fff; stroke-width: 1.65; stroke-linecap: round; }
 .footer-tech-cloudflare svg path:first-child { fill: #f48120; stroke: none; }
 .footer-tech-cloudflare svg path:last-child { fill: none; stroke: #f48120; stroke-width: 1.5; stroke-linecap: round; }
+.footer-tech-obsidian svg path { fill: #7c3aed; stroke: none; }
 .footer-copyright > span { color: var(--color-border-strong); }
 .footer-stats { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; color: var(--color-text-muted); font-family: var(--font-mono); font-size: 10px; font-variant-numeric: tabular-nums; }
 .footer-stats strong { color: var(--color-text-secondary); font-weight: 600; }

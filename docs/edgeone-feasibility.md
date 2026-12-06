@@ -68,9 +68,37 @@
   实测第一篇：原图 116 KB / TTFB 1.6 s → 缩略图 37.6 KB / TTFB 0.6 s。
 - 实测：命中 `200 + X-Thumb: blob`，未命中 2.9 秒后 302 回原图（不再 504）。
 - 剩下的：把 `scripts/thumb-upload.mjs` 挂进 ECS 的 posts 定时任务（token 放 root-only 配置），
-  以及观察一周 Blob 传输量。现在博文快照是空的，所以还没有封面需要预热。
+  以及观察一周 Blob 传输量。现在只有一篇测试博文，封面是从正文首图兜底来的。
 
 量级：一页 10 张 640 缩略图约 150～300 KB，10 GB/月够 3～6 万次列表浏览。
 只放封面缩略图，正文大图继续留在 R2。
 
-## 十一、一句话总结
+## 十一、正文图片走 worker 的宽度变体（2026-12-06）
+
+封面用 Blob，正文图不动存储：原图继续留在 R2 `blog-posts`，由 img worker 现场转 WebP。
+这样不占 Blob 的 10 GB/月传输，也不用预热。
+
+- worker 新路由：`/webp/posts/{width}/{sha256}.webp`，宽度必须落在既有阶梯
+  （站点实际只用 384 / 640 / 1080 / 1920），等比缩放、永不裁切；
+  worker 新增 `POSTS_BUCKET` 绑定（`blog-posts`），附件是内容寻址的，key 就是 `media/<sha>`。
+- 转换失败时 302 回 `posts.215320.xyz/v1/media/<sha>`，不会把错误页缓存成 WebP。
+- 站点侧：`/posts/media/<hash>?w=<width>` 代理 worker 变体并带 `immutable`，
+  浏览器始终停在 `guanyan.me`，由 EdgeOne 缓存（响应带 `age`）。
+  任何一步不成立就退回原始附件，图片不会裂。
+- 渲染侧：`MarkdownImage` 给正文图加 `srcSet`，详情页大封面同样处理；灯箱仍指向原图。
+
+实测同一篇的三张图：
+
+| 附件 | 原图 | 1080 变体 |
+| --- | --- | --- |
+| IMG_8920.jpeg | 116 KB | 32 KB |
+| IMG_8916.png | 1.68 MB | 122 KB |
+| IMG_8915.png | 1.85 MB | 132 KB |
+
+一次冷启动 2.5 s（worker 现转），之后 EdgeOne 缓存命中 TTFB 0.11～0.13 s；
+同一张原图直连要 14.6 s。
+
+已知遗留：worker 的 `ARCHIVE_BUCKET` 绑的是 `blog-archive`，但账户里已经没有这个桶，
+只有走到 archive 别名时才会用到，暂时留着没动。
+
+## 十二、一句话总结

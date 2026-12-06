@@ -52,15 +52,28 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
 
         {post.cover && (
           <figure className="article-cover">
-            <BlogImage
-              preset="banner"
-              src={post.cover}
-              alt=""
-              fill
-              unoptimized={!isBlogImage(post.cover)}
-              fetchPriority="high"
-              sizes="(max-width: 860px) calc(100vw - 40px), (max-width: 976px) calc(100vw - 48px), 880px"
-            />
+            {/^\/posts\/media\/[a-f0-9]{64}$/.test(post.cover) ? (
+              // 博文附件封面走 worker 的宽度变体，别再让读者下几 MB 的原图。
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={`${post.cover}?w=1080`}
+                srcSet={[384, 640, 1080, 1920].map((width) => `${post.cover}?w=${width} ${width}w`).join(', ')}
+                sizes="(max-width: 860px) calc(100vw - 40px), (max-width: 976px) calc(100vw - 48px), 880px"
+                alt=""
+                fetchPriority="high"
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            ) : (
+              <BlogImage
+                preset="banner"
+                src={post.cover}
+                alt=""
+                fill
+                unoptimized={!isBlogImage(post.cover)}
+                fetchPriority="high"
+                sizes="(max-width: 860px) calc(100vw - 40px), (max-width: 976px) calc(100vw - 48px), 880px"
+              />
+            )}
           </figure>
         )}
 

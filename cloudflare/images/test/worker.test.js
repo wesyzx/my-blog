@@ -6,6 +6,7 @@ import { albumRevision } from '../../../lib/publication-revision.mjs'
 const ORIGINAL = new Uint8Array([0xff, 0xd8, 0xff, 0xd9])
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x04, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])
 const MP4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 1, 2, 3, 4])
+const POST_ID = 'd'.repeat(64)
 
 function isoBox(type, payload) {
   const result = new Uint8Array(8 + payload.byteLength)
@@ -52,6 +53,12 @@ function environment(t, { body = ORIGINAL, contentType = 'image/jpeg', conversio
       async get(key) {
         calls.push({ type: 'get', key })
         return key === 'blog/obsidian/2026/10/photo.jpg' ? object(body, contentType) : null
+      },
+    },
+    POSTS_BUCKET: {
+      async get(key) {
+        calls.push({ type: 'get', key })
+        return key === `media/${POST_ID}` ? object(body, contentType) : null
       },
     },
     IMAGES: {
@@ -1369,4 +1376,37 @@ test('direct upload rejects unauthorized, expired, foreign, invalid and oversize
   assert.equal((await worker.fetch(galleryRequest(upload.path, {
     body: JSON.stringify({ contentType: 'video/quicktime' }),
   }), gallery.env)).status, 503)
+})
+
+// --- post body images -------------------------------------------------------
+
+test('serves post media as aspect-preserving WebP variants', async (t) => {
+  const { env, calls } = environment(t)
+  calls.length = 0
+  const response = await worker.fetch(imageRequest(`/webp/posts/640/${POST_ID}.webp`), env)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('content-type'), 'image/webp')
+  assert.equal(response.headers.get('etag'), '"source-etag-posts-640-q75"')
+  assert.deepEqual(calls.find((call) => call.type === 'transform').options, { fit: 'scale-down', width: 640 })
+  assert.equal(calls.find((call) => call.type === 'get').key, `media/${POST_ID}`)
+})
+
+test('rejects off-ladder widths and unknown post attachments before reading R2', async (t) => {
+  const { env, calls } = environment(t)
+  for (const path of [`/webp/posts/500/${POST_ID}.webp`, `/webp/posts/640/${'e'.repeat(64)}.webp`]) {
+    calls.length = 0
+    const response = await worker.fetch(imageRequest(path), env)
+    assert.equal(response.status, 404, path)
+  }
+  calls.length = 0
+  await worker.fetch(imageRequest(`/webp/posts/500/${POST_ID}.webp`), env)
+  assert.equal(calls.filter((call) => call.type === 'get').length, 0)
+})
+
+test('falls back to the original post attachment when conversion fails', async (t) => {
+  const { env } = environment(t, { conversionError: true })
+  const response = await worker.fetch(imageRequest(`/webp/posts/1200/${POST_ID}.webp`), env)
+  assert.equal(response.status, 302)
+  assert.equal(response.headers.get('location'), `https://posts.215320.xyz/v1/media/${POST_ID}`)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
 })

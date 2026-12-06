@@ -26,6 +26,11 @@ const QUALITY_LADDER = [60, 70, 75, 80, 82, 90]
 const V2_ROUTE = /^\/webp\/v2\/([^/]+)\/(\d+)\/([^/]+)\/blog\/obsidian\/(.+)$/
 const V2_ORIGINAL_ROUTE = /^\/webp\/v2\/original\/blog\/obsidian\/(.+)$/
 const INFO_ROUTE = /^\/webp\/v2\/info\/blog\/obsidian\/(.+)$/
+// `/webp/posts/{width}/{sha256}.webp` —— 博文正文附件，图源在 blog-posts 桶。
+// 附件本身就是内容寻址的，文件名就是哈希，不需要再做 key 规范化。
+const POSTS_VARIANT_ROUTE = /^\/webp\/posts\/(\d+)\/([a-f0-9]{64})\.webp$/
+const POSTS_MEDIA_PREFIX = 'media/'
+const POSTS_MEDIA_ORIGIN = 'https://posts.215320.xyz/v1/media/'
 const GALLERY_ALBUM_ROUTE = /^\/internal\/gallery\/albums\/([a-f0-9-]{36})\/(photos|videos|publish)$/
 const GALLERY_ADMIN_ROUTE = /^\/internal\/gallery\/albums\/([a-f0-9-]{36})$/
 const GALLERY_ADMIN_PATH = '/internal/gallery/admin'
@@ -1103,7 +1108,7 @@ function originalRedirect(key, reason) {
   })
 }
 
-async function convert(request, env, object, key, transform, quality, headers) {
+async function convert(request, env, object, key, transform, quality, headers, fallback) {
   try {
     const converted = await env.IMAGES.input(object.body)
       .transform(transform)
@@ -1121,7 +1126,7 @@ async function convert(request, env, object, key, transform, quality, headers) {
     }))
     // Quota exhaustion, unsupported sources and transient encoder failures must
     // not break published notes or cache original bytes as a WebP thumbnail.
-    return originalRedirect(key, 'conversion-failed')
+    return fallback ? fallback('conversion-failed') : originalRedirect(key, 'conversion-failed')
   }
 }
 
@@ -1327,6 +1332,47 @@ async function serveVariant(request, env, options) {
   return convert(request, env, found.object, options.key, variantTransform(options), options.quality, headers)
 }
 
+async function readPostMedia(env, id) {
+  if (!env.POSTS_BUCKET) return null
+  const object = await env.POSTS_BUCKET.get(`${POSTS_MEDIA_PREFIX}${id}`)
+  return object?.body ? object : null
+}
+
+/**
+ * 博文正文附件按宽度出 WebP；和相册不同，正文图永远不裁切，只等比缩放。
+ * 附件是 PDF 之类的非图片时，直接把原字节交回去，让浏览器自己决定。
+ */
+async function servePostVariant(request, env, width, id) {
+  if (!WIDTH_LADDER.includes(width)) return errorResponse(404, 'Image not found')
+  const object = await readPostMedia(env, id)
+  if (!object) return errorResponse(404, 'Image not found')
+
+  const fallback = (reason) => new Response(null, {
+    status: 302,
+    headers: {
+      location: `${POSTS_MEDIA_ORIGIN}${id}`,
+      'cache-control': 'no-store',
+      'x-image-fallback': reason,
+    },
+  })
+
+  if (isSvg(object, `posts/${id}.svg`)) {
+    return originalResponse(request, object, `posts/${id}`)
+  }
+
+  const etag = `"${object.httpEtag.replace(/^W\/|"/g, '')}-posts-${width}-q75"`
+  const headers = new Headers({
+    'x-content-type-options': 'nosniff',
+    'cache-control': 'public, max-age=31536000, immutable',
+    etag,
+  })
+  if (request.headers.get('if-none-match') === etag) {
+    return new Response(null, { status: 304, headers })
+  }
+
+  return convert(request, env, object, `posts/${id}`, { fit: 'scale-down', width }, 75, headers, fallback)
+}
+
 async function serveInfo(request, env, key) {
   const found = await readObject(env, key)
   if (!found) return errorResponse(404, 'Image not found')
@@ -1411,6 +1457,11 @@ async function serveImage(request, env, url) {
     const key = safeKey(`blog/obsidian/${options.key}`)
     if (!key) return errorResponse(404, 'Image not found')
     return serveVariant(request, env, { ...options, key })
+  }
+
+  const postVariant = POSTS_VARIANT_ROUTE.exec(url.pathname)
+  if (postVariant) {
+    return servePostVariant(request, env, Number(postVariant[1]), postVariant[2])
   }
 
   return serveLegacy(request, env, url)

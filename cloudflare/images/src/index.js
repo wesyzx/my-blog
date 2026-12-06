@@ -1172,14 +1172,9 @@ async function serveArchivedImage(request, env, url) {
     const source = await readObject(env, originalKey)
     return source ? originalResponse(request, source.object, source.sourceKey) : errorResponse(404, 'Image not found')
   }
-  let key
-  try { key = decodeURIComponent(url.pathname.slice(1)) } catch { return errorResponse(404, 'Image not found') }
-  if (!IMAGE_EXTENSION.test(key)) return errorResponse(404, 'Image not found')
-  const aliases = await readImageAliases(env)
-  const target = aliases[key]
-  if (!target || target.bucket !== 'archive' || !env.ARCHIVE_BUCKET) return errorResponse(404, 'Image not found')
-  const object = await env.ARCHIVE_BUCKET.get(target.key)
-  return object?.body ? originalResponse(request, object, target.key) : errorResponse(404, 'Image not found')
+  // 归档桶（blog-archive）已经下线。迁移别名现在只服务 images 桶，
+  // 由 readObject 处理；剩下的旧 CDN 路径一律 404。
+  return errorResponse(404, 'Image not found')
 }
 
 /** Cloudflare Images cannot decode SVG, so vectors are passed through as-is. */

@@ -29,10 +29,6 @@
       "bucket_name": "blog-system"
     },
     {
-      "binding": "ARCHIVE_BUCKET",
-      "bucket_name": "blog-archive"
-    },
-    {
       "binding": "POSTS_BUCKET",
       "bucket_name": "blog-posts"
     }

@@ -1236,7 +1236,7 @@ test('gallery stores metadata separately and reserves readable links and histori
   assert.equal(metadata.size, 3)
 })
 
-test('migrated photo aliases serve the original bytes and archive metadata remains private', async (t) => {
+test('migrated photo aliases serve the original bytes and retired archive paths stay private', async (t) => {
   const { env } = environment(t)
   const oldKey = 'blog/obsidian/gallery/2026/10/old/001.jpg'
   env.METADATA_BUCKET = { async get(key) {
@@ -1246,15 +1246,11 @@ test('migrated photo aliases serve the original bytes and archive metadata remai
       'cdn/old.jpg': { bucket: 'archive', key: 'legacy/cdn/old.jpg' },
     } }) }
   } }
-  env.ARCHIVE_BUCKET = { async get(key) {
-    return key === 'legacy/cdn/old.jpg' ? object(ORIGINAL, 'application/octet-stream') : null
-  } }
   const migrated = await worker.fetch(imageRequest('/webp/v2/original/' + oldKey), env)
   assert.equal(migrated.status, 200)
   assert.deepEqual(new Uint8Array(await migrated.arrayBuffer()), ORIGINAL)
-  const archived = await worker.fetch(imageRequest('/cdn/old.jpg'), env)
-  assert.equal(archived.status, 200)
-  assert.equal(archived.headers.get('content-type'), 'image/jpeg')
+  // 归档桶下线：archive 别名和旧 CDN 路径都不再返回内容。
+  assert.equal((await worker.fetch(imageRequest('/cdn/old.jpg'), env)).status, 404)
   assert.equal((await worker.fetch(imageRequest('/cdn/.watermelon/months/2026-09.sqlite'), env)).status, 404)
   assert.equal((await worker.fetch(imageRequest('/internal/gallery/albums/private.json'), env)).status, 404)
 })

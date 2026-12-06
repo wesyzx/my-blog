@@ -98,7 +98,7 @@
 一次冷启动 2.5 s（worker 现转），之后 EdgeOne 缓存命中 TTFB 0.11～0.13 s；
 同一张原图直连要 14.6 s。
 
-已知遗留：worker 的 `ARCHIVE_BUCKET` 绑的是 `blog-archive`，但账户里已经没有这个桶，
-只有走到 archive 别名时才会用到，暂时留着没动。
+已知遗留（已处理）：worker 原来绑定的归档桶 `blog-archive` 在账户里已经不存在，
+已把绑定和旧 CDN 路径一起删掉，archive 别名统一返回 404。
 
 ## 十二、一句话总结

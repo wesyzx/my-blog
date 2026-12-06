@@ -112,8 +112,9 @@ numbers and separating hyphens. English titles provide a default; other titles
 default to `album`, with sequential suffixes for collisions. Public URLs do not
 include a date or UUID. Historical `aliases` redirect to the canonical album URL.
 
-`blog-archive` stores the migrated `cdn` and literal `{year}` prefixes under
-`legacy/`. Neither new bucket has a public domain. Exact image aliases in
+`blog-archive` (the one-time migration archive) has been retired: its binding and
+the legacy CDN path are gone. `blog-images` and `blog-system` have no public
+domain. Exact image aliases in
 `blog-system/image-aliases.json` preserve previously shared image links; database,
 lock and metadata objects are not exposed. The one-time migration verifies
 destination hashes before removing original objects.

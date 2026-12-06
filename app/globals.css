@@ -593,11 +593,14 @@ button { font: inherit; }
 .say-date { color: var(--color-text-muted); font-size: .8125rem; }
 .say-item > .say-body { margin-top: 12px; }
 .say-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
-/* 列表页是 <button>（就地展开评论），详情页是 <a>（跳回评论区），外观一致 */
-.say-comment-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--color-border-default); border-radius: var(--radius-control); background: transparent; color: var(--color-text-muted); font-size: .8125rem; cursor: pointer; }
-.say-comment-link svg { width: 15px; height: 15px; }
-.say-comment-link:hover { border-color: var(--color-border-strong); background: var(--color-accent-light); color: var(--color-text-primary); }
-.say-comment-link[aria-expanded="true"] { border-color: var(--color-border-strong); background: var(--color-accent-light); color: var(--color-text-primary); }
+/* 列表页是 <button>（就地展开评论），详情页是 <a>（跳回评论区），外观一致。
+   这里不放描边框：评论入口是一条浅色文字，展开后只是变深，不再多一个盒子。 */
+.say-comment-link { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0; border: 0; background: transparent; color: var(--color-text-muted); font-size: .8125rem; cursor: pointer; transition: color .15s ease; }
+.say-comment-link svg { width: 15px; height: 15px; opacity: .72; }
+.say-comment-link:hover,
+.say-comment-link[aria-expanded="true"] { color: var(--color-text-primary); }
+.say-comment-link:hover svg,
+.say-comment-link[aria-expanded="true"] svg { opacity: 1; }
 /* 评论就地展开：和正文同列，18px 留白断开 */
 .say-comment-inline { margin-top: 18px; }
 .say-comment-inline[hidden] { display: none; }
@@ -616,32 +619,73 @@ button { font: inherit; }
 .say-comments { scroll-margin-top: 84px; }
 
 /*
-  评论区（博文 / 美食 / 相册 / 说说 / 留言板共用）—— 一条边界只画一次。
+  评论区（博文 / 美食 / 相册 / 说说 / 留言板共用）—— 一条边界只画一次，其余全靠留白。
 
-  原本这里有三重分隔：.comments-section 的上边框、.artalk-container 的上边框、
-  再往下是 Artalk 编辑器自己的 1px 描边，三者中间只隔一个 13px 的「评论」标题，
-  同一条分隔被画了两遍，标题反而被夹住。现在改为：
-    1. 正文 → 评论区：56px 留白断句；标题保留，只留「标题 + 下划线」这一条边界；
-    2. 表单：浅底 + 10px 圆角的卡片，只保留「昵称/邮箱/网址」与正文之间的一条 hairline；
-    3. 计数行、空状态：去掉大数字、下拉箭头与 150px 空高，收到 12.5px / 15px 的浅色文字。
+  历史：这里曾经三重分隔（.comments-section 上边框、.artalk-container 上边框、编辑器描边），
+  中间只隔一个 13px 的「评论」标题。现在：
+    1. 正文 → 评论区：56px 留白断句；有标题的页面只留「标题 + 下划线」这一条边界；
+    2. 表单：整块浅底卡片，无描边、无内部分隔线，昵称行与正文只靠 8px 间距分开；
+    3. Artalk 的调色板整体换成站点灰阶 —— 库自带的蓝色昵称/链接与「只用黑白灰」冲突；
+    4. 头像 32px 圆形（和说说的 36px 头像同族），评论之间只靠留白分开；
+    5. 计数行与版权行收到 11–12.5px 浅色文字，空状态 14px；「加载更多」去掉虚线。
   说说的标题视觉隐藏（sr-only），只留语义、不参与这条边界；留言板没有标题，页头线即边界。
   注意：Artalk 把 artalk 这个类加在传入的宿主元素上（.artalk-container 自己变成
   <div class="artalk-container artalk">），里面直接就是 .atk-main-editor，所以这里是
-  复合选择器而不是后代选择器；这套特异性也压过 Artalk 后加载的样式表。
+  复合选择器而不是后代选择器。前缀 html 是为了压过 Artalk 后加载的
+  .artalk.atk-dark-mode（同为 0,2,0，仅靠顺序赢不了），让深浅色都走站点变量。
 */
-.artalk-container.artalk .atk-main-editor { margin-bottom: 0; border: 0; border-radius: 10px; background: var(--color-bg-surface); }
-.artalk-container.artalk .atk-main-editor > .atk-header { padding: 6px 16px 0; border-bottom: 1px solid var(--color-border-hairline); }
-.artalk-container.artalk .atk-main-editor > .atk-header input { padding: 10px 4px; background: transparent; font-size: 13.5px; }
-.artalk-container.artalk .atk-main-editor > .atk-textarea-wrap > .atk-textarea { min-height: 104px; padding: 12px 16px 2px; background: transparent; }
-.artalk-container.artalk .atk-main-editor > .atk-bottom { padding: 6px 10px 10px 12px; }
-.artalk-container.artalk .atk-main-editor .atk-send-btn { height: 30px; min-width: 78px; padding: 0 18px; border-radius: var(--radius-control); background: var(--color-accent); color: var(--color-bg-page); font-size: 13.5px; }
-.artalk-container.artalk .atk-list > .atk-list-header { padding: 16px 0 0; }
-.artalk-container.artalk .atk-list > .atk-list-body { min-height: 0; }
-.artalk-container.artalk .atk-list > .atk-list-header .atk-comment-count { font-size: 12.5px; color: var(--color-text-hint); }
-.artalk-container.artalk .atk-list > .atk-list-header .atk-comment-count .atk-comment-count-num { margin-right: 2px; font-size: 12.5px; }
-.artalk-container.artalk .atk-list-no-comment { height: auto; padding: 30px 0 34px; font-size: 15px; letter-spacing: .04em; color: var(--color-text-hint); }
-.artalk-container.artalk .atk-list > .atk-list-footer { margin-top: 6px; text-align: right; }
-.artalk-container.artalk .atk-list > .atk-list-footer .atk-copyright { padding-right: 0; font-size: 11px; color: var(--color-text-hint); opacity: .8; }
+html .artalk-container.artalk {
+  --at-color-font: var(--color-text-secondary);
+  --at-color-deep: var(--color-text-primary);
+  --at-color-sub: var(--color-text-muted);
+  --at-color-grey: var(--color-text-hint);
+  --at-color-meta: var(--color-text-hint);
+  --at-color-border: var(--color-border-hairline);
+  --at-color-bg: var(--color-bg-page);
+  --at-color-bg-grey: var(--color-accent-light);
+  --at-color-main: var(--color-accent);
+  --at-color-light: var(--color-accent);
+}
+html .artalk-container.artalk .atk-main-editor { margin-bottom: 0; border: 0; border-radius: var(--radius-editorial); background: var(--color-bg-surface); }
+html .artalk-container.artalk .atk-main-editor > .atk-header { padding: 4px 16px 0; border-bottom: 0; }
+/* min-width:0 让三个输入框能缩进窄屏：input 自带约 20 字符的固有宽度，
+   不压 min-width 会把整个评论区撑出手机屏幕右缘。 */
+html .artalk-container.artalk .atk-main-editor > .atk-header input { min-width: 0; padding: 9px 4px; background: transparent; font-size: 13px; }
+html .artalk-container.artalk .atk-main-editor > .atk-header input::placeholder,
+html .artalk-container.artalk .atk-main-editor > .atk-textarea-wrap > .atk-textarea::placeholder { color: var(--color-text-hint); }
+/* Artalk 给输入框写了 outline:none，这里补回站点的键盘焦点框 */
+html .artalk-container.artalk .atk-main-editor > .atk-header input:focus-visible,
+html .artalk-container.artalk .atk-main-editor > .atk-textarea-wrap > .atk-textarea:focus-visible,
+html .artalk-container.artalk .atk-main-editor .atk-send-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+html .artalk-container.artalk .atk-main-editor > .atk-textarea-wrap > .atk-textarea { min-height: 76px; padding: 6px 16px 0; background: transparent; font-size: 14px; }
+html .artalk-container.artalk .atk-main-editor > .atk-bottom { padding: 2px 8px 8px 10px; }
+html .artalk-container.artalk .atk-main-editor .atk-send-btn { height: 30px; min-width: 72px; padding: 0 18px; border-radius: var(--radius-control); background: var(--color-accent); color: var(--color-bg-page); font-size: 13px; }
+html .artalk-container.artalk .atk-list > .atk-list-header { padding: 18px 0 0; }
+html .artalk-container.artalk .atk-list > .atk-list-body { min-height: 0; }
+html .artalk-container.artalk .atk-list > .atk-list-header .atk-comment-count { font-size: 12.5px; letter-spacing: .02em; color: var(--color-text-hint); }
+html .artalk-container.artalk .atk-list > .atk-list-header .atk-comment-count .atk-comment-count-num { margin-right: 4px; font-size: 12.5px; }
+html .artalk-container.artalk .atk-list > .atk-list-header .atk-right-action > span { font-size: 12.5px; color: var(--color-text-hint); }
+html .artalk-container.artalk .atk-comment { padding: 8px 0; }
+html .artalk-container.artalk .atk-comment > .atk-avatar img { width: 32px; height: 32px; border-radius: 50%; }
+html .artalk-container.artalk .atk-comment > .atk-main { margin-left: 44px; }
+html .artalk-container.artalk .atk-comment > .atk-main > .atk-header { margin-bottom: 4px; font-size: 12.5px; }
+html .artalk-container.artalk .atk-comment > .atk-main > .atk-header .atk-item.atk-nick,
+html .artalk-container.artalk .atk-comment > .atk-main > .atk-header .atk-item.atk-nick a { color: var(--color-text-primary); font-size: 13px; font-weight: 500; }
+html .artalk-container.artalk .atk-comment > .atk-main > .atk-body > .atk-content { font-size: 14.5px; line-height: 1.72; }
+html .artalk-container.artalk .atk-comment > .atk-main > .atk-footer { margin-top: 4px; }
+html .artalk-container.artalk .atk-comment > .atk-main > .atk-footer .atk-actions { gap: 14px; }
+html .artalk-container.artalk .atk-comment > .atk-main > .atk-footer .atk-actions > span:not(:last-child) { margin-right: 0; }
+html .artalk-container.artalk .atk-comment > .atk-main > .atk-footer .atk-actions > span { color: var(--color-text-hint); font-size: 12.5px; }
+html .artalk-container.artalk .atk-comment > .atk-main > .atk-footer .atk-actions > span:hover { color: var(--color-text-primary); }
+html .artalk-container.artalk .atk-list-body > .atk-comment-wrap + .atk-comment-wrap { margin-top: 10px; }
+html .artalk-container.artalk .atk-comment-children > .atk-comment-wrap { margin-top: 4px; }
+html .artalk-container.artalk .atk-comment-children > .atk-comment-wrap > .atk-comment > .atk-avatar img { width: 26px; height: 26px; }
+html .artalk-container.artalk .atk-comment-children > .atk-comment-wrap > .atk-comment > .atk-main { margin-left: 38px; }
+html .artalk-container.artalk .atk-list-read-more { border-top: 0; margin-top: 20px; padding-bottom: 0; }
+html .artalk-container.artalk .atk-list-read-more .atk-list-read-more-inner { border: 0; background: transparent; color: var(--color-text-muted); font-size: 12.5px; }
+html .artalk-container.artalk .atk-list-no-comment { height: auto; padding: 28px 0 30px; font-size: 14px; letter-spacing: .04em; color: var(--color-text-hint); }
+html .artalk-container.artalk .atk-list > .atk-list-footer { margin-top: 8px; text-align: right; }
+html .artalk-container.artalk .atk-list > .atk-list-footer .atk-copyright { padding-right: 0; font-size: 11px; color: var(--color-text-hint); opacity: .8; }
 
 /* 说说：标题只留语义，不画「评论」这两个字，也不画它下面的线 */
 .say-comments > .section-title { margin: 0; padding-bottom: 0; border-bottom: 0; }

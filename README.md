@@ -70,7 +70,7 @@ NEODB_TOKEN=... npm run shelf:sync:neodb -- --merge --categories=movie
 书籍、电影、剧集、音乐；播客、游戏暂不进书架。`--include-hidden` 可收非公开标记；首次迁移建议先用
 `--out=/tmp/shelf.json --images=/tmp/covers` 试跑。豆瓣同步脚本已随数据源迁移删除。
 
-每天 07:15（Asia/Shanghai）由 `.github/workflows/shelf-sync.yml` 在 GitHub Actions 上运行，
+每天 01:15、07:15、13:15、19:15（Asia/Shanghai）由 `.github/workflows/shelf-sync.yml` 在 GitHub Actions 上运行，
 需要仓库 secret `NEODB_TOKEN`，以及 `SHELF_PUBLISH_TOKEN`（可选 `SHELF_PUBLISH_URL` 变量）；
 `--prune` 会顺手删掉已移除条目的封面。工作流带 `--publish`：同步结果直接上传到 Cloudflare，
 不提交仓库、不触发 EdgeOne 构建。ECS 不再参与书架同步。

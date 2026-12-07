@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { AUTHOR_AVATAR } from '@/lib/site-branding'
+import { SIDEBAR_BRAND_IMAGE } from '@/lib/site-branding'
 import Icon from './Icon'
 import { SITE_NAV_ITEMS } from './siteNavigation'
 
@@ -16,7 +16,7 @@ export default function SiteSidebar() {
       <div className="sidebar-inner">
         <Link href="/" className="sidebar-brand" aria-label="轨道之外首页">
           <span className="sidebar-logo">
-            <Image src={AUTHOR_AVATAR} alt="" width={120} height={120} className="sidebar-avatar" unoptimized fetchPriority="high" />
+            <Image src={SIDEBAR_BRAND_IMAGE} alt="" width={120} height={120} className="sidebar-avatar" unoptimized fetchPriority="high" />
           </span>
           <span className="sidebar-title">轨道之外</span>
           <span className="sidebar-desc">按部就班的我，脱轨了，那就把离开的日子，一一收好。</span>

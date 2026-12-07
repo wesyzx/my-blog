@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { AUTHOR_AVATAR } from '@/lib/site-branding'
+import { PROFILE_AVATAR } from '@/lib/site-branding'
 import Icon from './Icon'
 import ThemeToggle from './ThemeToggle'
 import { SITE_NAV_ITEMS } from './siteNavigation'
@@ -62,7 +62,7 @@ export default function Header() {
       <header className={`site-header${pathname === '/' ? '' : ' site-header--interior'}`}>
         <div className="site-header-inner">
           <Link href="/" className="site-brand" aria-label="轨道之外首页">
-            <Image src={AUTHOR_AVATAR} alt="" width={28} height={28} className="brand-avatar" unoptimized fetchPriority="high" />
+            <Image src={PROFILE_AVATAR} alt="" width={28} height={28} className="brand-avatar" unoptimized fetchPriority="high" />
             <span>轨道之外</span>
           </Link>
 

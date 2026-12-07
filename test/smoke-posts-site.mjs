@@ -104,14 +104,19 @@ test('all six post surfaces and attachments update without rebuilding the Next s
       assert.equal(done, false, 'home closed before sending its loading state')
       shell += decoder.decode(value, { stream: true })
     }
-    assert.match(shell, /<h1 id="home-updates-title"[^>]*>最近更新<\/h1>/)
+    assert.doesNotMatch(shell, /RECENT NOTES|最近更新/)
     assert.ok(!shell.includes(detail))
     releaseSnapshot()
     let html = shell
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
       html += decoder.decode(chunk.value, { stream: true })
     }
-    assert.ok(html.includes(detail), 'the published article arrives after the home shell')
+    const heatmapHeading = html.match(/<h1 id="archive-activity-title"[^>]*>年度轨迹<\/h1>/)
+    assert.ok(heatmapHeading, 'the annual activity is the home heading')
+    const streamStart = html.indexOf('<div class="home-stream home-stream--recent">')
+    assert.ok(streamStart > heatmapHeading.index, 'the annual activity precedes the content stream')
+    assert.ok(html.slice(streamStart).includes(`href="${detail}"`), 'the published article arrives in the home stream')
+    assert.doesNotMatch(html, /RECENT NOTES|最近更新|走向轨道之外。/)
   } finally {
     snapshotGate = undefined
     releaseSnapshot()

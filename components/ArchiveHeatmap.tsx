@@ -73,7 +73,7 @@ export default function ArchiveHeatmap({ updates, variant = 'archive' }: { updat
             <div className="archive-activity-home-copy">
               <p className="editorial-meta">PAST 365 DAYS</p>
               <div className="archive-activity-home-title">
-                <h2 id="archive-activity-title">年度轨迹</h2>
+                <h1 id="archive-activity-title">年度轨迹</h1>
                 <span>{activeDays} 个记录日 · {visibleUpdateCount} 次更新</span>
               </div>
             </div>

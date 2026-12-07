@@ -1,7 +1,6 @@
 import { Suspense } from 'react'
 import ArchiveHeatmap from '@/components/ArchiveHeatmap'
 import ContentStream from '@/components/ContentStream'
-import OrbitHero from '@/components/OrbitHero'
 import { itemDateKey } from '@/lib/format'
 import { createPageMetadata } from '@/lib/metadata'
 import { getAllPosts } from '@/lib/posts'
@@ -41,7 +40,6 @@ async function HomeUpdates() {
 export default function Home() {
   return (
     <div className="home-shell animate-fade-up">
-      <OrbitHero />
       <Suspense fallback={
         <div className="home-updates-loading" role="status">正在加载最近动态…</div>
       }>

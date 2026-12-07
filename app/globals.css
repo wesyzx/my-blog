@@ -569,7 +569,7 @@ button { font: inherit; }
 
 /* ============================================================================
    Ueno 内容流
-   首页轨道动画下方展示最新内容；相册列表采用 Moments 式的日期 + 标题 +
+   首页年度轨迹下方展示最新内容；相册列表采用 Moments 式的日期 + 标题 +
    照片组。功能性栏目仍沿用同一条 680px 阅读轴。
    ============================================================================ */
 
@@ -854,7 +854,7 @@ html .artalk-container.artalk .atk-list > .atk-list-footer .atk-copyright { padd
 .archive-activity-heading--home { align-items: flex-end; margin-bottom: 12px; }
 .archive-activity-home-copy .editorial-meta { margin: 0 0 5px; }
 .archive-activity-home-title { display: flex; align-items: baseline; gap: 10px; }
-.archive-activity-heading--home .archive-activity-home-title h2 { margin: 0; color: var(--color-text-primary); font-size: 14px; font-weight: 600; line-height: 1.4; letter-spacing: .02em; }
+.archive-activity-home-title h1 { margin: 0; color: var(--color-text-primary); font-size: 14px; font-weight: 600; line-height: 1.4; letter-spacing: .02em; }
 .archive-activity-home-title span { color: var(--color-text-muted); font-size: 11px; line-height: 1.4; }
 .archive-activity-heading--home .archive-activity-legend { flex-shrink: 0; padding-bottom: 1px; color: var(--color-text-muted); font-family: var(--font-mono); font-size: 9px; }
 .archive-activity--home .archive-activity-scroll { padding-bottom: 0; }

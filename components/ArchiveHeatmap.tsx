@@ -1,3 +1,7 @@
+ 'use client'
+
+import Link from 'next/link'
+import { useState } from 'react'
 import { itemDateKey } from '@/lib/format'
 import type { SiteUpdate } from '@/lib/site-updates'
 
@@ -23,6 +27,7 @@ function levelFor(count: number) {
 
 export default function ArchiveHeatmap({ updates, variant = 'archive' }: { updates: SiteUpdate[]; variant?: 'archive' | 'home' }) {
   const isHome = variant === 'home'
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const now = new Date()
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
   const rangeStart = new Date(today.getTime() - 364 * DAY_MS)
@@ -112,17 +117,31 @@ export default function ArchiveHeatmap({ updates, variant = 'archive' }: { updat
               const kinds = activity ? Array.from(activity.kinds).map((kind) => KIND_LABELS[kind]).join('、') : ''
               const title = count > 0 ? `${key} · ${count} 次更新（${kinds}）` : `${key} · 没有记录`
 
-              return (
-                <span
+              return isHome ? <button
+                  key={key}
+                  type="button"
+                  className={isOutsideRange ? 'is-outside' : count > 0 ? `level-${levelFor(count)}` : undefined}
+                  title={isOutsideRange ? undefined : title}
+                  aria-label={title}
+                  aria-pressed={selectedDate === key}
+                  disabled={isOutsideRange || count === 0}
+                  onClick={() => setSelectedDate(selectedDate === key ? null : key)}
+                /> : <span
                   key={key}
                   className={isOutsideRange ? 'is-outside' : count > 0 ? `level-${levelFor(count)}` : undefined}
                   title={isOutsideRange ? undefined : title}
                 />
-              )
             })}
           </div>
         </div>
       </div>
+
+      {isHome && selectedDate && counts.has(selectedDate) && (
+        <div className="archive-activity-selection" aria-live="polite">
+          <time dateTime={selectedDate}>{selectedDate}</time>
+          <ul>{updates.filter((update) => itemDateKey(update.date) === selectedDate).map((update) => <li key={update.id}><span>{KIND_LABELS[update.kind]}</span><Link href={update.href}>{update.title}</Link></li>)}</ul>
+        </div>
+      )}
 
       {!isHome && (
         <footer className="archive-activity-footer">

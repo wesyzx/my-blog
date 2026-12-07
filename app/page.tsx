@@ -1,12 +1,15 @@
-import { Suspense } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
 import ArchiveHeatmap from '@/components/ArchiveHeatmap'
-import ContentStream from '@/components/ContentStream'
 import { itemDateKey } from '@/lib/format'
 import { createPageMetadata } from '@/lib/metadata'
 import { getAllPosts } from '@/lib/posts'
 import { getAllGalleryItems } from '@/lib/gallery'
-import { getSayData } from '@/lib/say'
+import { galleryVideoPoster } from '@/lib/gallery-preview'
+import { getSayData, sayExcerpt, sayImageUrl } from '@/lib/say'
 import { getAllSiteUpdates } from '@/lib/site-updates'
+import { getShelfData } from '@/lib/shelf'
+import { getWorkoutsData } from '@/lib/workouts'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,35 +19,35 @@ export const metadata = createPageMetadata({
   path: '/',
 })
 
-async function HomeUpdates() {
-  const [posts, say, albums] = await Promise.all([getAllPosts(), getSayData(), getAllGalleryItems()])
-  const updates = getAllSiteUpdates(posts ?? [], albums, say)
-    .filter(({ kind }) => kind === 'post' || kind === 'say' || kind === 'gallery')
-    .sort((left, right) => itemDateKey(right.date).localeCompare(itemDateKey(left.date)))
-  const latest = updates.slice(0, 16)
-
-  return (
-    <>
-      <div className="home-masthead">
-        <ArchiveHeatmap updates={updates} variant="home" />
-      </div>
-      {latest.length > 0 ? (
-        <ContentStream updates={latest} variant="home" />
-      ) : (
-        <div className="empty-state">新的记录正在路上。</div>
-      )}
-    </>
-  )
+function dateLabel(date: string) { const key = itemDateKey(date); return key ? key.replace(/-/g, '.') : date }
+function shanghaiDate(date: string) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date(date)) }
+function durationLabel(seconds: number) {
+  const rounded = Math.round(seconds)
+  const minutes = Math.floor(rounded / 60)
+  const remaining = rounded % 60
+  return minutes ? `${minutes} 分 ${remaining} 秒` : `${remaining} 秒`
+}
+function workoutType(type: string) { return ({ Run: '跑步', Ride: '骑行', Swim: '游泳', Hike: '徒步', Walk: '步行', Stairs: '爬楼', Stretch: '拉伸', JumpRope: '跳绳', Workout: '训练' } as Record<string, string>)[type] ?? '运动' }
+function Section({ id, title, href, children }: { id: string; title: string; href: string; children: React.ReactNode }) {
+  return <section className="home-section" aria-labelledby={id}><header className="home-section-heading"><h2 id={id}>{title}</h2><Link href={href} className="home-more">全部{title} <span aria-hidden="true">↗</span></Link></header>{children}</section>
+}
+async function HomeContent() {
+  const [posts, say, albums, shelf, workouts] = await Promise.all([getAllPosts(), getSayData(), getAllGalleryItems(), getShelfData(), getWorkoutsData()])
+  const updates = getAllSiteUpdates(posts ?? [], albums, say).filter(({ kind }) => kind === 'post' || kind === 'say' || kind === 'gallery')
+  const endDate = new Date(); const startDate = new Date(endDate); startDate.setUTCDate(endDate.getUTCDate() - 364)
+  const visibleUpdates = updates.filter((item) => { const date = itemDateKey(item.date); return date >= startDate.toISOString().slice(0, 10) && date <= endDate.toISOString().slice(0, 10) })
+  const recentSay = say?.entries.slice(0, 3) ?? []
+  const recentAlbums = albums.slice(0, 2)
+  const now = new Date(); const nowShanghai = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit' }).formatToParts(now); const monthPrefix = `${nowShanghai.find((part) => part.type === 'year')?.value}-${nowShanghai.find((part) => part.type === 'month')?.value}`
+  const activities = workouts.ok ? workouts.data.activities : []; const monthActivities = activities.filter((item) => shanghaiDate(item.startedAt).startsWith(monthPrefix))
+  const shelfItems = shelf.items.filter((item) => item.kind === 'book' || item.kind === 'movie' || item.kind === 'tv').slice(0, 3)
+  return <>
+    <div className="home-masthead"><ArchiveHeatmap updates={visibleUpdates} variant="home" /></div>
+    <Section id="posts-title" title="博文" href="/posts"><div className="home-posts">{(posts ?? []).slice(0, 3).map((post) => <article key={post.slug}><time dateTime={post.date}>{dateLabel(post.date)}</time><h3><Link href={`/posts/${encodeURIComponent(post.slug)}`}>{post.title}</Link></h3>{post.excerpt && <p>{post.excerpt}</p>}</article>)}{!(posts?.length) && <p className="empty-state">暂时还没有公开博文。</p>}</div></Section>
+    <Section id="say-title" title="说说" href="/say"><div className="home-say">{recentSay.map((entry, index) => { const image = entry.parts.find((part) => 'image' in part); const label = sayExcerpt(entry) || entry.title || (image && 'image' in image ? image.alt : '图片说说'); return <Link className={`home-say-item${index === 0 ? ' home-say-item--fresh' : ' home-say-item--short'}`} href={`/say/${entry.id}`} aria-label={`${dateLabel(entry.date)} ${label}`} key={entry.id}><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span>{image && 'image' in image && <Image src={sayImageUrl(image.image)} alt={image.alt || '说说配图'} width={72} height={72} unoptimized />}</Link> })}{!recentSay.length && <p className="empty-state">暂时还没有公开说说。</p>}</div></Section>
+    <Section id="album-title" title="相册" href="/gallery"><div className="home-albums">{recentAlbums.map((album) => { const media = album.images.find((item) => item.kind !== 'video') ?? album.images[0]; const src = album.cover || (media?.kind === 'video' ? galleryVideoPoster(media) : media?.src); return <Link href={`/gallery/${encodeURIComponent(album.slug)}`} key={album.slug}>{src ? <Image src={src} alt={`${album.title}封面`} width={media?.width ?? 4} height={media?.height ?? 3} unoptimized /> : <span className="home-album-placeholder" aria-label={`${album.title}暂无封面`}>暂无封面</span>}<span><time dateTime={album.date}>{dateLabel(album.date)}</time>{album.title}<b aria-hidden="true">↗</b></span></Link> })}{!recentAlbums.length && <p className="empty-state">暂时还没有公开相册。</p>}</div></Section>
+    <div className="home-extras"><Section id="workout-title" title="运动" href="/workouts"><dl className="home-workout"><div><dt>{nowShanghai.find((part) => part.type === 'month')?.value} 月运动次数</dt><dd>{monthActivities.length} <small>次</small></dd></div><div><dt>最近一次</dt><dd>{activities[0] ? `${shanghaiDate(activities[0].startedAt).replace(/-/g, '.')} · ${workoutType(activities[0].type)} · ${durationLabel(activities[0].durationSeconds)}` : '暂时没有记录'}</dd></div></dl></Section><Section id="shelf-title" title="书影音" href="/shelf"><div className="home-shelf">{shelfItems.map((item) => <Link href="/shelf" key={item.id}><Image src={item.cover} alt={`${item.title}封面`} width={120} height={180} unoptimized /><span>{item.title}<small>{item.kind === 'book' ? '书籍' : item.kind === 'tv' ? '剧集' : '电影'}</small></span></Link>)}{!shelfItems.length && <p className="empty-state">暂时还没有书影音收藏。</p>}</div></Section></div>
+  </>
 }
 
-export default function Home() {
-  return (
-    <div className="home-shell animate-fade-up">
-      <Suspense fallback={
-        <div className="home-updates-loading" role="status">正在加载最近动态…</div>
-      }>
-        <HomeUpdates />
-      </Suspense>
-    </div>
-  )
-}
+export default async function Home() { return <div className="home-shell animate-fade-up"><HomeContent /></div> }

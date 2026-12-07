@@ -2,6 +2,7 @@ import { getGalleryBySlug } from '@/lib/gallery'
 import { notFound, permanentRedirect } from 'next/navigation'
 import GalleryDetail from '@/components/GalleryDetail'
 import { createPageMetadata } from '@/lib/metadata'
+import { getSayData } from '@/lib/say'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,5 +34,7 @@ export default async function GalleryDetailPage({
   if (!album) notFound()
   if (decodeURIComponent(slug) !== album.slug) permanentRedirect(`/gallery/${encodeURIComponent(album.slug)}`)
 
-  return <GalleryDetail album={album} />
+  const say = album.relatedSayIds?.length ? await getSayData() : null
+  const relatedSay = say?.entries.filter((entry) => album.relatedSayIds?.includes(entry.id)) ?? []
+  return <GalleryDetail album={album} relatedSay={relatedSay} />
 }

@@ -2,15 +2,15 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import GalleryMosaic from './GalleryMosaic'
 import type { GalleryMedia } from '@/lib/gallery'
-import { GALLERY_PREVIEW_MEDIA_LIMIT, type GalleryPreview } from '@/lib/gallery-preview'
+import { galleryVideoPoster, GALLERY_PREVIEW_MEDIA_LIMIT, type GalleryPreview } from '@/lib/gallery-preview'
 import { formatItemDate } from '@/lib/format'
 
 function previewMedia(album: GalleryPreview): GalleryMedia[] {
   if (album.images.length > 0) {
     return album.images.slice(0, GALLERY_PREVIEW_MEDIA_LIMIT).map((media) => {
-      // This video predates poster metadata in the album export.
-      if (media.kind === 'video' && !media.poster && media.src.split(/[?#]/, 1)[0].endsWith('-4afc5922-cc1f-428b-b37a-dbf51609e075.mov')) {
-        return { ...media, poster: '/gallery/video-posters/welcome-to-the-world.webp' }
+      if (media.kind === 'video' && !media.poster) {
+        const poster = galleryVideoPoster(media)
+        if (poster) return { ...media, poster }
       }
       return media
     })

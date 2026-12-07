@@ -41,6 +41,7 @@ export interface GalleryMeta {
   images: GalleryMedia[]
   excerpt: string
   published: boolean
+  relatedSayIds?: string[]
 }
 
 export interface GalleryItem extends GalleryMeta {

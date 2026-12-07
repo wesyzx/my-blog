@@ -28,6 +28,7 @@ function durationLabel(seconds: number) {
   return minutes ? `${minutes} 分 ${remaining} 秒` : `${remaining} 秒`
 }
 function workoutType(type: string) { return ({ Run: '跑步', Ride: '骑行', Swim: '游泳', Hike: '徒步', Walk: '步行', Stairs: '爬楼', Stretch: '拉伸', JumpRope: '跳绳', Workout: '训练' } as Record<string, string>)[type] ?? '运动' }
+function shelfKindLabel(kind: string) { return kind === 'book' ? '书籍' : kind === 'tv' ? '剧集' : '电影' }
 function Section({ id, title, href, children }: { id: string; title: string; href: string; children: React.ReactNode }) {
   return <section className="home-section" aria-labelledby={id}><header className="home-section-heading"><h2 id={id}>{title}</h2><Link href={href} className="home-more">全部{title} <span aria-hidden="true">↗</span></Link></header>{children}</section>
 }
@@ -40,13 +41,20 @@ async function HomeContent() {
   const recentAlbums = albums.slice(0, 2)
   const now = new Date(); const nowShanghai = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit' }).formatToParts(now); const monthPrefix = `${nowShanghai.find((part) => part.type === 'year')?.value}-${nowShanghai.find((part) => part.type === 'month')?.value}`
   const activities = workouts.ok ? workouts.data.activities : []; const monthActivities = activities.filter((item) => shanghaiDate(item.startedAt).startsWith(monthPrefix))
-  const shelfItems = shelf.items.filter((item) => item.kind === 'book' || item.kind === 'movie' || item.kind === 'tv').slice(0, 3)
+  const shelfKinds = ['book', 'tv', 'movie'] as const
+  const featuredShelfItems = shelfKinds.flatMap((kind) => {
+    const item = shelf.items.find((entry) => entry.kind === kind)
+    return item ? [item] : []
+  })
+  const shelfItems = [...featuredShelfItems, ...shelf.items.filter((item) =>
+    item.kind !== 'music' && !featuredShelfItems.includes(item),
+  )].slice(0, 3)
   return <>
     <div className="home-masthead"><ArchiveHeatmap updates={visibleUpdates} variant="home" /></div>
-    <Section id="posts-title" title="博文" href="/posts"><div className="home-posts">{(posts ?? []).slice(0, 3).map((post) => <article key={post.slug}><time dateTime={post.date}>{dateLabel(post.date)}</time><h3><Link href={`/posts/${encodeURIComponent(post.slug)}`}>{post.title}</Link></h3>{post.excerpt && <p>{post.excerpt}</p>}</article>)}{!(posts?.length) && <p className="empty-state">暂时还没有公开博文。</p>}</div></Section>
+    {posts && posts.length > 0 && <Section id="posts-title" title="博文" href="/posts"><div className="home-posts">{posts.slice(0, 3).map((post) => <article key={post.slug}><time dateTime={post.date}>{dateLabel(post.date)}</time><h3><Link href={`/posts/${encodeURIComponent(post.slug)}`}>{post.title}</Link></h3>{post.excerpt && <p>{post.excerpt}</p>}</article>)}</div></Section>}
     <Section id="say-title" title="说说" href="/say"><div className="home-say">{recentSay.map((entry, index) => { const image = entry.parts.find((part) => 'image' in part); const label = sayExcerpt(entry) || entry.title || (image && 'image' in image ? image.alt : '图片说说'); return <Link className={`home-say-item${index === 0 ? ' home-say-item--fresh' : ' home-say-item--short'}`} href={`/say/${entry.id}`} aria-label={`${dateLabel(entry.date)} ${label}`} key={entry.id}><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span>{image && 'image' in image && <Image src={sayImageUrl(image.image)} alt={image.alt || '说说配图'} width={72} height={72} unoptimized />}</Link> })}{!recentSay.length && <p className="empty-state">暂时还没有公开说说。</p>}</div></Section>
     <Section id="album-title" title="相册" href="/gallery"><div className="home-albums">{recentAlbums.map((album) => { const media = album.images.find((item) => item.kind !== 'video') ?? album.images[0]; const src = album.cover || (media?.kind === 'video' ? galleryVideoPoster(media) : media?.src); return <Link href={`/gallery/${encodeURIComponent(album.slug)}`} key={album.slug}>{src ? <Image src={src} alt={`${album.title}封面`} width={media?.width ?? 4} height={media?.height ?? 3} unoptimized /> : <span className="home-album-placeholder" aria-label={`${album.title}暂无封面`}>暂无封面</span>}<span><time dateTime={album.date}>{dateLabel(album.date)}</time>{album.title}<b aria-hidden="true">↗</b></span></Link> })}{!recentAlbums.length && <p className="empty-state">暂时还没有公开相册。</p>}</div></Section>
-    <div className="home-extras"><Section id="workout-title" title="运动" href="/workouts"><dl className="home-workout"><div><dt>{nowShanghai.find((part) => part.type === 'month')?.value} 月运动次数</dt><dd>{monthActivities.length} <small>次</small></dd></div><div><dt>最近一次</dt><dd>{activities[0] ? `${shanghaiDate(activities[0].startedAt).replace(/-/g, '.')} · ${workoutType(activities[0].type)} · ${durationLabel(activities[0].durationSeconds)}` : '暂时没有记录'}</dd></div></dl></Section><Section id="shelf-title" title="书影音" href="/shelf"><div className="home-shelf">{shelfItems.map((item) => <Link href="/shelf" key={item.id}><Image src={item.cover} alt={`${item.title}封面`} width={120} height={180} unoptimized /><span>{item.title}<small>{item.kind === 'book' ? '书籍' : item.kind === 'tv' ? '剧集' : '电影'}</small></span></Link>)}{!shelfItems.length && <p className="empty-state">暂时还没有书影音收藏。</p>}</div></Section></div>
+    <div className="home-extras"><Section id="workout-title" title="运动" href="/workouts"><dl className="home-workout"><div><dt>{nowShanghai.find((part) => part.type === 'month')?.value} 月运动次数</dt><dd><strong className="home-workout-count">{monthActivities.length}</strong> <small>次</small></dd></div><div><dt>最近一次</dt><dd>{activities[0] ? `${shanghaiDate(activities[0].startedAt).replace(/-/g, '.')} · ${workoutType(activities[0].type)} · ${durationLabel(activities[0].durationSeconds)}` : '暂时没有记录'}</dd></div></dl></Section><Section id="shelf-title" title="书影音" href="/shelf"><div className="home-shelf">{shelfItems.map((item) => <Link href="/shelf" key={item.id}><Image src={item.cover} alt={`${item.title}封面`} width={120} height={180} unoptimized /><span>{item.title}<small>{shelfKindLabel(item.kind)}</small></span></Link>)}{!shelfItems.length && <p className="empty-state">暂时还没有书影音收藏。</p>}</div></Section></div>
   </>
 }
 

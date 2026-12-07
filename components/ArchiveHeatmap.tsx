@@ -108,7 +108,7 @@ export default function ArchiveHeatmap({ updates, variant = 'archive' }: { updat
               </span>
             ))}
           </div>
-          <div className="archive-activity-grid" role="img" aria-label={`过去一年共有 ${activeDays} 个记录日，更新 ${visibleUpdateCount} 次`}>
+          <div className="archive-activity-grid" role={isHome ? 'group' : 'img'} aria-label={`过去一年共有 ${activeDays} 个记录日，更新 ${visibleUpdateCount} 次`}>
             {days.map((day) => {
               const key = formatDate(day)
               const activity = counts.get(key)

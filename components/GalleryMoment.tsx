@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import GalleryMosaic from './GalleryMosaic'
 import type { GalleryMedia } from '@/lib/gallery'
 import { galleryVideoPoster, GALLERY_PREVIEW_MEDIA_LIMIT, type GalleryPreview } from '@/lib/gallery-preview'
-import { formatItemDate } from '@/lib/format'
+import { formatGalleryDate } from '@/lib/format'
 
 function previewMedia(album: GalleryPreview): GalleryMedia[] {
   if (album.images.length > 0) {
@@ -35,7 +35,7 @@ export default function GalleryMoment({ album, headingLevel = 'h2', dateHeader }
     <article className="moment-item">
       {dateHeader ?? (
         <span className="stream-meta">
-          <time className="item-time" dateTime={album.date}>{formatItemDate(album.date)}</time>
+          <time className="item-time" dateTime={album.date}>{formatGalleryDate(album.date)}</time>
         </span>
       )}
       <Heading className="moment-title"><Link href={href}>{album.title}</Link></Heading>

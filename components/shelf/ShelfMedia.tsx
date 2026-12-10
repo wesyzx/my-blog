@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import { useState } from 'react'
 import type { ShelfItem, ShelfKind } from '@/lib/shelf'
 import styles from './Shelf.module.css'
 
@@ -51,18 +52,7 @@ export default function ShelfMedia({ items, kind, label, onOpen }: ShelfMediaPro
                   onClick={() => onOpen(item)}
                 >
                   <span className={styles.mediaCover}>
-                    <span className={styles.mediaArtwork}>
-                      {item.cover && (
-                        <Image
-                          src={item.cover}
-                          alt=""
-                          fill
-                          sizes="(max-width: 560px) 28vw, 160px"
-                          draggable={false}
-                          onError={(event) => { event.currentTarget.hidden = true }}
-                        />
-                      )}
-                    </span>
+                    <ShelfArtwork item={item} />
                   </span>
                   <span className={styles.mediaTitle}>{item.title}</span>
                   {rating(item)}
@@ -75,5 +65,14 @@ export default function ShelfMedia({ items, kind, label, onOpen }: ShelfMediaPro
         ))}
       </div>
     </div>
+  )
+}
+
+function ShelfArtwork({ item }: { item: ShelfItem }) {
+  const [failed, setFailed] = useState(false)
+  return (
+    <span className={styles.mediaArtwork}>
+      {item.cover && !failed ? <Image src={item.cover} alt="" fill sizes="(max-width: 560px) 28vw, 160px" draggable={false} onError={() => setFailed(true)} /> : <span className={styles.mediaPlaceholder} aria-label="暂无封面">暂无封面</span>}
+    </span>
   )
 }

@@ -11,6 +11,7 @@ export default function PageHeader({
   className = '',
   actions,
   date,
+  dateLabel,
   children,
 }: {
   title: string
@@ -18,12 +19,13 @@ export default function PageHeader({
   className?: string
   actions?: ReactNode
   date?: string
+  dateLabel?: string
   children?: ReactNode
 }) {
   return (
     <header className={`page-header${className ? ` ${className}` : ''}`}>
       {date ? (
-        <time className="page-kicker" dateTime={date}>{formatItemDate(date)}</time>
+        <time className="page-kicker" dateTime={date}>{dateLabel ?? formatItemDate(date)}</time>
       ) : null}
       <div className="page-header-heading">
         <h1 className="page-title">{title}</h1>

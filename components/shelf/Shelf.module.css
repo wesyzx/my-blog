@@ -171,6 +171,7 @@
   position: relative;
   display: block;
   height: var(--cover-height);
+  width: 100%;
   margin-bottom: 8px;
   border-radius: inherit;
 }
@@ -180,10 +181,14 @@
   inset: 0;
   border-radius: inherit;
   overflow: hidden;
-  background: transparent;
+  display: grid;
+  place-items: center;
+  background: var(--color-bg-surface);
   box-shadow: none;
   transition: translate .16s ease-out, transform .25s ease, opacity .25s ease;
 }
+
+.mediaPlaceholder { padding: 8px; color: var(--color-text-hint); font-size: 12px; line-height: 1.4; }
 
 .mediaArtwork img {
   object-fit: cover;

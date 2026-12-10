@@ -7,11 +7,12 @@ import PageHeader from './PageHeader'
 import ArtalkComments from './ArtalkComments'
 import GalleryMosaic from './GalleryMosaic'
 import type { SayEntry } from '@/lib/say-contract.mjs'
+import { formatGalleryDate } from '@/lib/format'
 
 export default function GalleryDetail({ album, relatedSay = [] }: { album: GalleryItem; relatedSay?: SayEntry[] }) {
   return (
     <div className="page-shell gallery-page animate-fade-up" data-gallery-revision={album.publicationRevision}>
-      <PageHeader title={album.title} date={album.date} description={album.excerpt} />
+      <PageHeader title={album.title} date={album.date} dateLabel={formatGalleryDate(album.date)} description={album.excerpt} />
       {album.images.length > 0 ? (
         <GalleryMosaic images={album.images} title={album.title} />
       ) : (

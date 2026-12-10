@@ -12,6 +12,15 @@ export function formatItemDate(value: string): string {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date)
 }
 
+const galleryDateFormatter = new Intl.DateTimeFormat('zh-CN', {
+  dateStyle: 'long', timeZone: 'UTC',
+})
+
+export function formatGalleryDate(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value || '—' : galleryDateFormatter.format(date)
+}
+
 const homeDateFormatter = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'long', timeZone: 'UTC' })
 
 export function itemDateKey(value: string): string {

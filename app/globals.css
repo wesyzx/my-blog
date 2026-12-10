@@ -786,14 +786,15 @@ html .artalk-container.artalk .atk-list > .atk-list-footer .atk-copyright { padd
 
 /* Moments：标题与图片属于同一个叙事块，照片本身承担视觉层级。 */
 .moment-list { margin-top: -4px; }
-.moment-item { padding: 20px 0 40px; }
+.moment-item { padding: 28px 0; }
 .moment-item:first-child { padding-top: 0; }
 .moment-item + .moment-item { border-top: 1px solid var(--color-border-hairline); }
+.moment-item .item-time { margin: 0 0 7px; color: var(--color-text-muted); font-size: 15px; font-weight: 500; line-height: 1.45; letter-spacing: 0; text-transform: none; }
 .moment-title {
-  margin: 4px 0 14px;
+  margin: 0 0 14px;
   color: var(--color-text-primary);
-  font-size: 26px;
-  font-weight: 500;
+  font-size: 21px;
+  font-weight: 650;
   line-height: 1.35;
 }
 .moment-title a:hover { color: var(--color-accent); }

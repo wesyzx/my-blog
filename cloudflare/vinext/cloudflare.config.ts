@@ -17,6 +17,7 @@ export default defineConfig({
       BLOG_POSTS: bindings.worker({ worker: 'blog-posts' }),
       BLOG_SAY: bindings.worker({ worker: 'blog-say' }),
       BLOG_WORKOUTS: bindings.worker({ worker: 'workouts' }),
+      BLOG_MEDIA: bindings.worker({ worker: 'blog-meida' }),
     },
   }),
 })

@@ -4,6 +4,7 @@ const bindings = new Map([
   ['https://posts.215320.xyz', env.BLOG_POSTS],
   ['https://say.215320.xyz', env.BLOG_SAY],
   ['https://workouts.215320.xyz', env.BLOG_WORKOUTS],
+  ['https://media.215320.xyz', env.BLOG_MEDIA],
 ])
 
 const galleryManifestUrl = 'https://img.215320.xyz/webp/gallery-manifest'

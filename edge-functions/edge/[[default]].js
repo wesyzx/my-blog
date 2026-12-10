@@ -14,7 +14,11 @@
  *      posts/post/<slug>  单篇正文
  *    对外仍然提供 `/v1/snapshot`，由索引和单篇拼回去，站点侧不用改契约。
  *
- * 3. `/edge/<source>/<path>` —— 其余读接口的只读代理，作对照和兜底。
+ * 3. `/edge/media/<source>/v1/media/<sha256>` —— 公开小图的同站边缘入口。
+ *    首次读取从对应 R2 Worker 回源并写入 MEDIA_KV，之后直接返回 KV 二进制。
+ *    这条路由只有 GET/HEAD，没有公开写接口；撤回仍由 R2 Worker 的活动快照控制。
+ *
+ * 4. `/edge/<source>/<path>` —— 其余读接口的只读代理，作对照和兜底。
  *
  * 4. `/edge/_probe` —— 现场自检：KV 绑定是否就位、读写是否可用、缓存是否命中。
  *
@@ -49,6 +53,7 @@ const CACHE_NAME = 'edge-read-proxy'
 const SNAPSHOT_TTL = 60
 const ASSET_TTL = 86400
 const MEDIA_TTL = 31536000
+const SMALL_MEDIA_BYTES = 1000000
 const ASSET_PATTERN = /\.(?:jpe?g|png|webp|avif|gif|svg|mp4|mov|pdf|ico)$/i
 
 function shellOrigin(context) {
@@ -81,6 +86,74 @@ async function kvDeleteKey(kv, key) {
   if (typeof kv.delete === 'function') return await kv.delete(key)
   if (typeof kv.remove === 'function') return await kv.remove(key)
   throw new Error('KV binding exposes no delete()')
+}
+
+function mediaKV(context) {
+  return resolveKV(context, (context.env && context.env.EDGE_MEDIA_KV_BINDING) || 'MEDIA_KV')
+}
+
+function mediaOrigin(context, source) {
+  const target = SOURCES[source]
+  if (!target) return null
+  return (context.env && context.env[target.env]) || target.origin
+}
+
+function mediaType(value) {
+  const type = value?.type || value?.contentType
+  return typeof type === 'string' && /^(image\/(?:jpeg|png|webp|gif|avif)|application\/pdf)$/i.test(type)
+    ? type.toLowerCase() : null
+}
+
+async function serveMedia(context, source, digest) {
+  if (!/^[a-f0-9]{64}$/.test(digest) || !['shelf', 'say', 'posts'].includes(source)) {
+    return new Response(null, { status: 404 })
+  }
+  const kv = mediaKV(context)
+  const key = `media/${digest}`
+  const metaKey = `${key}.meta`
+  const origin = mediaOrigin(context, source)
+  if (!origin) return new Response(null, { status: 503 })
+  let upstream
+  try {
+    upstream = await fetch(`${origin}/v1/media/${digest}`, { redirect: 'error' })
+  } catch { return new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } }) }
+  const headers = new Headers(upstream.headers)
+  if (!upstream.ok) return new Response(upstream.body, { status: upstream.status, headers })
+  const type = mediaType({ type: headers.get('content-type') })
+  const length = Number(headers.get('content-length'))
+  if (!type || !Number.isInteger(length) || length <= 0 || length >= SMALL_MEDIA_BYTES || !upstream.body) {
+    return new Response(upstream.body, { status: upstream.status, headers })
+  }
+  const bytes = await upstream.arrayBuffer()
+  // Always validate the active R2 snapshot first. This preserves immediate 404
+  // after withdrawal even when a previous copy is still present in MEDIA_KV.
+  if (kv) {
+    try {
+      const rawMeta = await kv.get(metaKey, { type: 'json' })
+      const meta = typeof rawMeta === 'string' ? JSON.parse(rawMeta) : rawMeta
+      const cached = await kv.get(key, { type: 'arrayBuffer' })
+      if (cached && meta?.size === bytes.byteLength && mediaType(meta)) {
+        headers.set('Content-Type', mediaType(meta))
+        headers.set('Content-Length', String(meta.size))
+        headers.set('Cache-Control', 'public, max-age=31536000, immutable')
+        headers.set('X-Edge-Media', 'kv')
+        headers.set('X-Content-Type-Options', 'nosniff')
+        return new Response(cached, { status: 200, headers })
+      }
+    } catch {}
+  }
+  if (kv) {
+    try {
+      await kv.put(key, bytes)
+      await kv.put(metaKey, JSON.stringify({ type, size: bytes.byteLength }))
+    } catch {}
+  }
+  headers.set('Content-Type', type)
+  headers.set('Content-Length', String(bytes.byteLength))
+  headers.set('Cache-Control', 'public, max-age=31536000, immutable')
+  headers.set('X-Edge-Media', kv ? 'r2-fallback' : 'r2')
+  headers.set('X-Content-Type-Options', 'nosniff')
+  return new Response(bytes, { status: 200, headers })
 }
 
 function postsOrigin(context) {
@@ -635,6 +708,10 @@ export default async function onRequest(context) {
   const rest = parts.slice(2)
 
   if (source === '_probe') return probe(context, url)
+  if (source === 'media' && parts.length === 6 && parts[3] === 'v1' && parts[4] === 'media' &&
+      (request.method === 'GET' || request.method === 'HEAD')) {
+    return serveMedia(context, parts[2], parts[5])
+  }
   if (source === 'shelf' && rest.join('/') === 'v1/snapshot' && request.method === 'GET') {
     return (await serveShelf(context, rest)).response
   }

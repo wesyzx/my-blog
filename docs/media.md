@@ -25,9 +25,11 @@ EdgeOne 已创建以下命名空间，边缘函数绑定名保持不变：
 - `SAY_KV` → `BLOG_SAY_KV` (`ns-eR6YsLxWKBzr`，已绑定到 Makers 项目 `my-blog`)
 - `WORKOUTS_KV` → `BLOG_WORKOUTS_KV` (`ns-riSshhYjwZ59`，已绑定到 Makers 项目 `my-blog`)
 
-KV 缓存动态 JSON 快照、索引和正文；说说与运动的边缘函数代码支持 KV 优先读取、过期后台回源。
-博文预览图仍走 Blob/R2/图片 Worker，不把二进制图片塞进 KV。媒体快照更新通过运行时
-Worker/R2 生效，不触发主站重新构建。
+KV 缓存动态 JSON 快照、索引和正文；小于 `1000000` 字节的公开书影音封面、说说配图和博文图片
+可由 `/edge/media/<source>/v1/media/<sha256>` 同站入口读入 `MEDIA_KV`，使用
+`put(ArrayBuffer)` 保存、`get(key, { type: 'arrayBuffer' })` 读取；恰好及超过阈值继续走 R2。
+KV 未命中或不可用时回源对应 R2 Worker，仍由活动快照决定是否公开。大图和运动附件不改链路。
+媒体快照更新通过运行时 Worker/R2 生效，不触发主站重新构建。
 
 ## 自动部署
 

@@ -1,4 +1,5 @@
 import type { SayEntry } from './say-contract.mjs'
+import { edgeMediaUrl } from './media-route'
 
 export const SAY_COMMENTS_ANCHOR = 'comments'
 
@@ -13,7 +14,7 @@ export function sayHref(id: string) {
 }
 
 export function sayImageUrl(id: string) {
-  return `/say/media/${id}`
+  return edgeMediaUrl('say', id) || `/say/media/${id}`
 }
 
 export function sayExcerpt(entry: SayEntry) {

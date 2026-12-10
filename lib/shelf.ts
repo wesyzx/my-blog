@@ -3,6 +3,7 @@ import { fetchUpstream } from '@/lib/fetch-upstream'
 import { cache } from 'react'
 import bundledShelf from '@/content/shelf.json'
 import { SHELF_SNAPSHOT_PATH, parseShelfSnapshot, shelfCoverUrl } from './shelf-contract.mjs'
+import { edgeMediaUrl } from './media-route'
 
 export type ShelfKind = 'book' | 'movie' | 'tv' | 'music'
 export type ShelfStatus = 'done' | 'doing' | 'mark'
@@ -81,7 +82,7 @@ export const getShelfData = cache(async (): Promise<ShelfData> => {
     return {
       syncedAt: snapshot.syncedAt,
       source: snapshot.source,
-      items: snapshot.items.map((item) => ({ ...item, cover: shelfCoverUrl(origin, item.cover) })),
+      items: snapshot.items.map((item) => ({ ...item, cover: edgeMediaUrl('shelf', item.cover) || shelfCoverUrl(origin, item.cover) })),
     }
   } catch {
     return bundled

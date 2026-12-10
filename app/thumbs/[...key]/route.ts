@@ -1,5 +1,5 @@
 import { getStore } from '@edgeone/pages-blob'
-import { THUMB_CACHE_CONTROL, THUMB_MAX_BYTES, THUMB_STORE, parseThumbPath, thumbSourceUrl } from '@/lib/thumbs.mjs'
+import { THUMB_CACHE_CONTROL, THUMB_MAX_BYTES, THUMB_STORE, parseThumbPath, thumbSourceUrl, thumbVariantUrl } from '@/lib/thumbs.mjs'
 
 // Blob 只有 Node SDK；路由必须跑在 Node 运行时，不能是 edge。
 export const runtime = 'nodejs'
@@ -43,7 +43,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ key
   }
 
   if (!blob) {
-    // 没预热过就回源，让浏览器拿原图，别把请求堵在函数里。
+    // 先交给已有 WebP 变体；变体不存在时才回原图，避免慢回退。
+    const variant = thumbVariantUrl(parsed.key)
+    if (variant) return new Response(null, { status: 302, headers: { Location: variant, 'Cache-Control': 'no-store' } })
     const fallback = thumbSourceUrl(parsed.key)
     return fallback
       ? new Response(null, { status: 302, headers: { Location: fallback, 'Cache-Control': 'no-store' } })

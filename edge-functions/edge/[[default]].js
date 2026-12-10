@@ -628,9 +628,40 @@ async function proxySource(context, source, rest) {
   return response
 }
 
+async function probeSourceKV(context, source, directBinding, readKey, shouldRead) {
+  const bindingName = context.env?.[`${source.toUpperCase()}_KV_BINDING`] || SOURCE_KV_BINDINGS[source]
+  const resolvedBinding = sourceKV(context, source)
+  const directBound = typeof directBinding?.get === 'function'
+  const binding = directBound ? directBinding : resolvedBinding
+  const standardName = SOURCE_KV_BINDINGS[source]
+  const report = {
+    bindingName,
+    bound: !!binding,
+    methods: binding ? ['get', 'put', 'set', 'delete', 'list'].filter((name) => typeof binding[name] === 'function') : [],
+    directGlobalBound: directBound,
+    globalThisBound: typeof globalThis[standardName]?.get === 'function',
+    envBound: typeof context.env?.[standardName]?.get === 'function',
+    resolvedBound: !!resolvedBinding,
+  }
+  if (directBound && shouldRead) {
+    try {
+      report.directRead = (await directBinding.get(readKey)) == null ? 'miss' : 'hit'
+    } catch {
+      report.directRead = 'error'
+    }
+  }
+  return report
+}
+
 async function probe(context, url) {
   const envName = (context.env && (context.env.EDGE_MEDIA_KV_BINDING || context.env.EDGE_SHELF_KV_BINDING)) || 'MEDIA_KV'
   const kv = resolveKV(context, envName)
+  const shouldRead = url.searchParams.get('read') === '1'
+  // Makers may inject globals as identifiers without adding them to globalThis.
+  const [say, workouts] = await Promise.all([
+    probeSourceKV(context, 'say', typeof SAY_KV === 'undefined' ? undefined : SAY_KV, 'say/snapshot', shouldRead),
+    probeSourceKV(context, 'workouts', typeof WORKOUTS_KV === 'undefined' ? undefined : WORKOUTS_KV, 'workouts/snapshot', shouldRead),
+  ])
   const result = {
     runtime: {
       cacheApi: typeof caches,
@@ -656,22 +687,8 @@ async function probe(context, url) {
           : [],
       }
     })(),
-    say: (() => {
-      const binding = sourceKV(context, 'say')
-      return {
-        bindingName: (context.env && context.env.SAY_KV_BINDING) || 'SAY_KV',
-        bound: !!binding,
-        methods: binding ? ['get', 'put', 'set', 'delete', 'list'].filter((name) => typeof binding[name] === 'function') : [],
-      }
-    })(),
-    workouts: (() => {
-      const binding = sourceKV(context, 'workouts')
-      return {
-        bindingName: (context.env && context.env.WORKOUTS_KV_BINDING) || 'WORKOUTS_KV',
-        bound: !!binding,
-        methods: binding ? ['get', 'put', 'set', 'delete', 'list'].filter((name) => typeof binding[name] === 'function') : [],
-      }
-    })(),
+    say,
+    workouts,
     now: new Date().toISOString(),
   }
 

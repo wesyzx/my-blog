@@ -30,13 +30,14 @@
 const SOURCES = {
   say: { origin: 'https://say.215320.xyz', env: 'EDGE_ORIGIN_SAY' },
   posts: { origin: 'https://posts.215320.xyz', env: 'EDGE_ORIGIN_POSTS' },
-  shelf: { origin: 'https://shelf.215320.xyz', env: 'EDGE_ORIGIN_SHELF' },
+  // 书影音 Worker 已迁移到 media.215320.xyz；保留 shelf source 名称只是兼容旧路径。
+  shelf: { origin: 'https://media.215320.xyz', env: 'EDGE_ORIGIN_SHELF' },
   img: { origin: 'https://img.215320.xyz', env: 'EDGE_ORIGIN_IMG' },
   workouts: { origin: 'https://workouts.215320.xyz', env: 'EDGE_ORIGIN_WORKOUTS' },
 }
 
 const SHELF_KEY = 'shelf/snapshot'
-const SHELF_HOST = 'https://shelf.215320.xyz'
+const SHELF_HOST = 'https://media.215320.xyz'
 const POSTS_INDEX_KEY = 'posts/index'
 const POSTS_POST_PREFIX = 'posts/post/'
 const POSTS_HOST = 'https://posts.215320.xyz'

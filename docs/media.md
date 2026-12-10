@@ -19,8 +19,8 @@ Wrangler 配置和 Worker 绑定已经对齐上述线上命名。
 
 EdgeOne 已创建以下命名空间，边缘函数绑定名保持不变：
 
-- `MEDIA_KV` → `BLOG_MEDIA_KV` (`ns-76nlbMhiBisD`)
-- `SHELF_KV` → `BLOG_SHELF_KV` (`ns-GzWTssF5InzV`, 兼容保留)
+- `MEDIA_KV` → `BLOG_MEDIA_KV` (`ns-76nlbMhiBisD`，已绑定到 Makers 项目 `my-blog`)
+- 原 `BLOG_SHELF_KV` 已在迁移验收后删除
 - `POSTS_KV` → `BLOG_POSTS_KV` (`ns-a5Pey4Up429D`)
 
 KV 只缓存动态快照和博文读取。媒体快照更新通过运行时 Worker/R2 生效，不触发

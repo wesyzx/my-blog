@@ -22,9 +22,12 @@ EdgeOne 已创建以下命名空间，边缘函数绑定名保持不变：
 - `MEDIA_KV` → `BLOG_MEDIA_KV` (`ns-76nlbMhiBisD`，已绑定到 Makers 项目 `my-blog`)
 - 原 `BLOG_SHELF_KV` 已在迁移验收后删除
 - `POSTS_KV` → `BLOG_POSTS_KV` (`ns-a5Pey4Up429D`)
+- `SAY_KV` → `BLOG_SAY_KV` (`ns-eR6YsLxWKBzr`，已绑定到 Makers 项目 `my-blog`)
+- `WORKOUTS_KV` → `BLOG_WORKOUTS_KV` (`ns-riSshhYjwZ59`，已绑定到 Makers 项目 `my-blog`)
 
-KV 只缓存动态快照和博文读取。媒体快照更新通过运行时 Worker/R2 生效，不触发
-主站重新构建。
+KV 缓存动态 JSON 快照、索引和正文；说说与运动的边缘函数代码支持 KV 优先读取、过期后台回源。
+博文预览图仍走 Blob/R2/图片 Worker，不把二进制图片塞进 KV。媒体快照更新通过运行时
+Worker/R2 生效，不触发主站重新构建。
 
 ## 自动部署
 

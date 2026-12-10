@@ -38,6 +38,9 @@ const POSTS_POST_PREFIX = 'posts/post/'
 const POSTS_HOST = 'https://posts.215320.xyz'
 const POSTS_FRESH_MS = 5 * 60 * 1000
 const POSTS_STALE_MS = 24 * 60 * 60 * 1000
+const SOURCE_KV_FRESH_MS = 5 * 60 * 1000
+const SOURCE_KV_STALE_MS = 24 * 60 * 60 * 1000
+const SOURCE_KV_BINDINGS = { say: 'SAY_KV', workouts: 'WORKOUTS_KV' }
 const MAX_POST_VALUE_BYTES = 1024 * 1024
 const POST_SLUG = /^[^\u0000-\u001f\u007f/\\?#%]{1,200}$/u
 const FRESH_MS = 60 * 1000
@@ -252,6 +255,70 @@ async function serveShelf(context, rest) {
     return { kv: true, response: shelfResponse(body, 'kv-cold', 0) }
   } catch {
     return { kv: true, response: await proxySource(context, 'shelf', rest) }
+  }
+}
+
+/* ---------------- 说说/运动：JSON 优先走 EdgeOne KV ---------------- */
+
+function sourceKV(context, source) {
+  const defaultName = SOURCE_KV_BINDINGS[source]
+  if (!defaultName) return null
+  const envName = (context.env && `${source.toUpperCase()}_KV_BINDING`) || defaultName
+  return resolveKV(context, envName)
+}
+
+function sourceKVKey(source, request) {
+  const url = new URL(request.url)
+  const path = url.pathname.split('/').filter(Boolean).slice(2).join('/')
+  const query = url.searchParams.toString()
+  return `${source}/${path}${query ? `?${query}` : ''}`
+}
+
+function sourceKVResponse(body, source, marker, ageSeconds = 0) {
+  return new Response(body, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Edge-Source': source,
+      'X-Edge-KV': marker,
+      'X-Edge-KV-Age': String(ageSeconds),
+    },
+  })
+}
+
+async function refreshSourceKV(context, source, key, kv) {
+  const upstream = await proxySource(context, source, context.request.url.split('/').slice(5))
+  if (!upstream.ok) throw new Error(`upstream ${upstream.status}`)
+  const contentType = upstream.headers.get('content-type') || ''
+  if (!contentType.includes('json')) throw new Error('source response is not JSON')
+  const body = await upstream.text()
+  JSON.parse(body)
+  await kvPutText(kv, key, JSON.stringify({ fetchedAt: Date.now(), body }))
+  return body
+}
+
+async function serveSourceKV(context, source, rest) {
+  const kv = sourceKV(context, source)
+  if (!kv) return proxySource(context, source, rest)
+  const key = sourceKVKey(source, context.request)
+  let record = null
+  try { record = readRecord(await kvGetText(kv, key)) } catch { record = null }
+  const age = record ? Date.now() - Number(record.fetchedAt || 0) : Infinity
+
+  if (record?.body && age <= SOURCE_KV_FRESH_MS) {
+    return sourceKVResponse(record.body, source, 'hit', Math.round(age / 1000))
+  }
+  if (record?.body && age <= SOURCE_KV_STALE_MS) {
+    if (typeof context.waitUntil === 'function') context.waitUntil(refreshSourceKV(context, source, key, kv).catch(() => {}))
+    return sourceKVResponse(record.body, source, 'stale', Math.round(age / 1000))
+  }
+
+  try {
+    const body = await refreshSourceKV(context, source, key, kv)
+    return sourceKVResponse(body, source, 'cold')
+  } catch {
+    return proxySource(context, source, rest)
   }
 }
 
@@ -583,6 +650,10 @@ export default async function onRequest(context) {
       }
       return json({ error: 'unknown admin route' }, 404)
     }
+  }
+
+  if ((source === 'say' || source === 'workouts') && (request.method === 'GET' || request.method === 'HEAD') && rest[0] === 'v1') {
+    return serveSourceKV(context, source, rest)
   }
 
   const target = SOURCES[source]

@@ -31,10 +31,10 @@ jobs:
             if [ "$key" != snapshot.json ]; then
               npx --yes wrangler r2 object get "blog-shelf/$key" --remote --file "$workdir/$safe"
             else
-              cp "$workdir/snapshot.json" "$workdir/$safe"
+              safe=snapshot.json
             fi
             content_type="$(file --brief --mime-type "$workdir/$safe")"
             npx --yes wrangler r2 object put "blog-media/$key" --remote \
               --file "$workdir/$safe" --content-type "$content_type"
-            rm -f "$workdir/$safe"
+            if [ "$key" != snapshot.json ]; then rm -f "$workdir/$safe"; fi
           done

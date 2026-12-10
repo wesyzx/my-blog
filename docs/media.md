@@ -9,7 +9,7 @@ Cloudflare 资源的实际名称，不要改成新的 Worker 名称。
 - Worker：`blog-meida`
 - 自定义域：`media.215320.xyz`
 - R2 绑定：`MEDIA_BUCKET`
-- R2 桶：目标为 `blog-media`；旧 `blog-shelf` 在迁移核验完成前保留
+- R2 桶：生产使用 `blog-media`；旧 `blog-shelf` 已在迁移核验后删除
 - 旧入口：`/shelf` 和 `SHELF_API_URL` 继续保留兼容
 
 仓库中的 `cloudflare/shelf/` 目录暂时保留历史目录名，以避免破坏已有部署脚本；其
@@ -36,6 +36,6 @@ EdgeOne 继续监听 GitHub `main`。Cloudflare 主站由
 GitHub secrets `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`，构建运行在
 GitHub Actions，不依赖本地电脑开机。
 
-R2 改名迁移使用手动工作流 `.github/workflows/migrate-media-bucket.yml`。配置上述
-secrets 后先运行迁移并核对对象数量、快照和线上媒体，再把 Wrangler 绑定切换到
-`blog-media`；确认无误后才删除旧桶。
+R2 改名迁移已完成，旧桶和一次性迁移工作流均已清理；后续只维护 `blog-media`。
+
+旧 `/shelf` 路由和变量名仍保留，用于线上兼容，不代表旧 R2 桶仍存在。

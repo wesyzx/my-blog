@@ -25,7 +25,7 @@
 
 ```sh
 npx wrangler whoami
-npx wrangler r2 bucket create blog-shelf
+npx wrangler r2 bucket create blog-media
 npx wrangler deploy --config cloudflare/shelf/wrangler.jsonc
 npx wrangler secret put SHELF_PUBLISH_TOKEN --config cloudflare/shelf/wrangler.jsonc
 ```

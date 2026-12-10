@@ -33,6 +33,10 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'img.215320.xyz',
       },
+      {
+        protocol: 'https',
+        hostname: 'media.215320.xyz',
+      },
     ],
   },
   output: process.env.BLOG_WORKERS_BUILD === '1' ? undefined : 'standalone',

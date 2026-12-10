@@ -22,7 +22,8 @@ function levelFor(count: number) {
   if (count === 0) return 0
   if (count === 1) return 1
   if (count === 2) return 2
-  return 3
+  if (count === 3) return 3
+  return 4
 }
 
 export default function ArchiveHeatmap({ updates, variant = 'archive' }: { updates: SiteUpdate[]; variant?: 'archive' | 'home' }) {
@@ -84,7 +85,7 @@ export default function ArchiveHeatmap({ updates, variant = 'archive' }: { updat
             </div>
             <span className="archive-activity-legend" aria-label="颜色越深，当天更新越多">
               少
-              {[0, 1, 2, 3].map((level) => <i key={level} className={`archive-activity-day level-${level}`} />)}
+              {[0, 1, 2, 3, 4].map((level) => <i key={level} className={`archive-activity-day level-${level}`} />)}
               多
             </span>
           </>
@@ -148,7 +149,7 @@ export default function ArchiveHeatmap({ updates, variant = 'archive' }: { updat
           <span>过去 365 天</span>
           <span className="archive-activity-legend" aria-label="颜色越深，当天更新越多">
             少
-            {[0, 1, 2, 3].map((level) => <i key={level} className={`archive-activity-day level-${level}`} />)}
+            {[0, 1, 2, 3, 4].map((level) => <i key={level} className={`archive-activity-day level-${level}`} />)}
             多
           </span>
         </footer>

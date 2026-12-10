@@ -5,7 +5,7 @@ import bundledShelf from '@/content/shelf.json'
 import { SHELF_SNAPSHOT_PATH, parseShelfSnapshot, shelfCoverUrl } from './shelf-contract.mjs'
 
 export type ShelfKind = 'book' | 'movie' | 'tv' | 'music'
-type ShelfStatus = 'done' | 'doing' | 'mark'
+export type ShelfStatus = 'done' | 'doing' | 'mark'
 type ShelfSource = 'douban' | 'neodb'
 
 interface ShelfColors {

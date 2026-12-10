@@ -1,14 +1,21 @@
 'use client'
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ShelfItem, ShelfKind } from '@/lib/shelf'
+import type { ShelfItem, ShelfKind, ShelfStatus } from '@/lib/shelf'
 import PageHeader from '../PageHeader'
 import ShelfDetail from './ShelfDetail'
 import ShelfMedia from './ShelfMedia'
-import ShelfStage from './ShelfStage'
 import styles from './Shelf.module.css'
 
 type Filter = ShelfKind
+type StatusFilter = ShelfStatus | 'all'
+
+const STATUS_FILTERS: Array<{ value: StatusFilter; label: string }> = [
+  { value: 'all', label: '全部' },
+  { value: 'done', label: '看完' },
+  { value: 'doing', label: '在看' },
+  { value: 'mark', label: '想看' },
+]
 
 interface ShelfViewProps {
   items: ShelfItem[]
@@ -23,6 +30,7 @@ const KINDS: Array<{ value: ShelfKind; label: string; unit: string }> = [
 
 export default function ShelfView({ items }: ShelfViewProps) {
   const [filter, setFilter] = useState<Filter>('book')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [activeItem, setActiveItem] = useState<ShelfItem | null>(null)
   const headingRef = useRef<HTMLDivElement>(null)
   const displayRef = useRef<HTMLDivElement>(null)
@@ -54,16 +62,12 @@ export default function ShelfView({ items }: ShelfViewProps) {
     }
   }, [])
 
-  const filtered = useMemo(() => items.filter((item) => item.kind === filter), [filter, items])
-
-  const counts = useMemo(() => {
-    const next: Record<ShelfKind, number> = { book: 0, movie: 0, tv: 0, music: 0 }
-    for (const item of items) next[item.kind] += 1
-    return next
-  }, [items])
+  const filtered = useMemo(() => items.filter((item) => (
+    item.kind === filter && (statusFilter === 'all' || item.status === statusFilter)
+  )), [filter, items, statusFilter])
 
   const active = KINDS.find((kind) => kind.value === filter) ?? KINDS[0]
-  const summary = `${counts[active.value]} ${active.unit}`
+  const summary = `${filtered.length} ${active.unit}`
 
   const closeDetail = useCallback(() => setActiveItem(null), [])
 
@@ -91,15 +95,24 @@ export default function ShelfView({ items }: ShelfViewProps) {
             </nav>
           )}
         />
+        <nav className={styles.statusFilter} aria-label="按状态筛选">
+          {STATUS_FILTERS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={statusFilter === option.value ? styles.statusFilterActive : ''}
+              onClick={() => setStatusFilter(option.value)}
+              aria-pressed={statusFilter === option.value}
+            >
+              {option.label}
+            </button>
+          ))}
+        </nav>
         <p className={styles.meta}>{summary}</p>
       </div>
 
       <div ref={displayRef} className={styles.display}>
-        {filter === 'book' ? (
-          <ShelfStage items={filtered} onOpen={setActiveItem} />
-        ) : (
-          <ShelfMedia key={filter} kind={filter} label={active.label} items={filtered} onOpen={setActiveItem} />
-        )}
+        <ShelfMedia key={filter} kind={filter} label={active.label} items={filtered} onOpen={setActiveItem} />
       </div>
 
       <ShelfDetail item={activeItem} onClose={closeDetail} />

@@ -3,6 +3,30 @@
   flex-direction: column;
 }
 
+.statusFilter {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.statusFilter button {
+  padding: 0 0 5px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.statusFilter button:hover,
+.statusFilterActive {
+  border-bottom-color: var(--color-text-primary) !important;
+  color: var(--color-text-primary) !important;
+}
+
 .meta {
   display: flex;
   justify-content: flex-end;
@@ -16,8 +40,8 @@
 }
 
 .display {
-  /* Reserve enough of the visible stage for the book's full 3D motion. */
-  --poster-width: min(68cqw, 310px, 40cqh);
+  /* Keep the horizontal media row compact while leaving room for titles. */
+  --poster-width: min(48cqw, 240px, 32cqh);
   display: flex;
   flex-direction: column;
   height: max(320px, calc(100dvh - var(--display-top, 210px) - 16px));
@@ -96,22 +120,28 @@
   display: flex;
   min-height: 0;
   flex: 1 1 auto;
-  align-items: flex-start;
-  gap: clamp(14px, 3.5cqw, 32px);
-  padding: calc((100cqh - var(--cover-height)) / 2) calc((100% - var(--card-width)) / 2) 12px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
+  flex-direction: column;
+  gap: clamp(38px, 7cqh, 64px);
+  padding: clamp(28px, 5cqh, 52px) clamp(18px, 4cqw, 48px) 24px;
+  overflow-y: auto;
   scrollbar-width: none;
 }
 
+.mediaRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  justify-items: center;
+  gap: clamp(24px, 7cqw, 72px);
+}
+
 .mediaPosters .mediaTrack {
-  --card-width: var(--poster-width);
+  --card-width: min(22cqw, 150px);
   --cover-height: calc(var(--card-width) * 1.5);
 }
 
 .mediaAlbums .mediaTrack {
-  --card-width: min(56cqw, 246px, 58cqh);
+  --card-width: min(22cqw, 150px);
   --cover-height: var(--card-width);
 }
 
@@ -119,20 +149,12 @@
   display: none;
 }
 
-.mediaTrack[data-scrollable="true"] {
-  cursor: grab;
-}
-
-.mediaTrack[data-dragging="true"] {
-  cursor: grabbing;
-  scroll-snap-type: none;
-  user-select: none;
-}
-
 .mediaItem {
-  display: grid;
+  display: flex;
+  width: min(100%, var(--card-width));
   min-width: 0;
-  flex: 0 0 var(--card-width);
+  flex-direction: column;
+  align-items: center;
   gap: 4px;
   align-content: start;
   padding: 0;
@@ -143,11 +165,6 @@
   font: inherit;
   text-align: center;
   cursor: pointer;
-  scroll-snap-align: center;
-}
-
-.mediaTrack[data-dragging="true"] .mediaItem {
-  cursor: inherit;
 }
 
 .mediaCover {
@@ -178,24 +195,11 @@
   mix-blend-mode: normal;
 }
 
-.mediaPosters .mediaItem:not([aria-current="true"]) .mediaArtwork {
-  opacity: .75;
-  transform: scale(.95);
-}
-
-.mediaPosters .mediaItem:focus-visible .mediaArtwork {
-  opacity: 1;
-}
-
 @media (hover: hover) and (pointer: fine) {
-  .mediaPosters .mediaTrack:not([data-dragging="true"]) .mediaCover:hover .mediaArtwork {
+  .mediaTrack .mediaCover:hover .mediaArtwork,
+  .mediaItem:focus-visible .mediaArtwork {
     opacity: 1;
-  }
-}
-
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .mediaTrack:not([data-dragging="true"]) .mediaCover:hover .mediaArtwork {
-    translate: 0 var(--cover-offset-y, 0px);
+    transform: translateY(-2px);
   }
 }
 
@@ -212,12 +216,14 @@
 }
 
 .mediaTitle {
+  min-height: 0;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.45;
 }
 
 .mediaSubtitle {
+  min-height: 1.45em;
   color: var(--color-text-muted);
   font-size: 13px;
   line-height: 1.45;
@@ -227,7 +233,7 @@
   display: inline-flex;
   align-self: center;
   width: fit-content;
-  margin-top: 3px;
+  margin-top: auto;
   padding: 2px 7px;
   border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
   border-radius: 999px;
@@ -240,6 +246,28 @@
 .statusdone { color: #4f7659; }
 .statusdoing { color: #98703a; }
 .statusmark { color: #596f91; }
+
+.rating {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 18px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ratingPlaceholder {
+  min-height: 18px;
+}
+
+.ratingStars {
+  color: #d7a93d;
+  letter-spacing: -1px;
+  font-size: 11px;
+}
 
 .cover .statusBadge {
   position: absolute;

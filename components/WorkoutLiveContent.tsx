@@ -106,7 +106,7 @@ function Heatmap({ data, year, lastUpdated }: { data: HeatmapNode[]; year: numbe
             {Array.from({ length: leadingEmptyCells }, (_, index) => <span key={`lead-${index}`} className="is-empty" />)}
             {days.map((date) => {
               const count = entries.get(date)?.activityCount ?? 0
-              const level = count >= 3 ? 3 : count
+              const level = count >= 4 ? 4 : count
               const isFuture = Boolean(todayKey) && date > todayKey
               return (
                 <span
@@ -125,7 +125,7 @@ function Heatmap({ data, year, lastUpdated }: { data: HeatmapNode[]; year: numbe
         <span>{year} 年 1 月 1 日 — 12 月 31 日</span>
         <span className="workout-heatmap-legend" aria-label="颜色越深，当天运动越多">
           少
-          {[0, 1, 2, 3].map((level) => <i key={level} className={`level-${level}`} />)}
+          {[0, 1, 2, 3, 4].map((level) => <i key={level} className={`level-${level}`} />)}
           多
         </span>
       </footer>

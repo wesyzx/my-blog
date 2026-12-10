@@ -360,23 +360,28 @@ button { font: inherit; }
 .workout-heatmap-chart { width: 100%; }
 .workout-heatmap-months { display: grid; gap: clamp(3px, .35vw, 5px); height: 18px; color: var(--color-text-muted); font-family: var(--font-mono); font-size: 9px; line-height: 1; }
 .workout-heatmap-months span { white-space: nowrap; }
-.workout-heatmap-grid { --activity-1: #a7bca3; --activity-2: #708d6c; --activity-3: #365b33; display: grid; width: 100%; grid-template-rows: repeat(7, auto); grid-auto-flow: column; gap: clamp(3px, .35vw, 5px); }
-[data-theme="dark"] .workout-heatmap-grid { --activity-1: #4b6149; --activity-2: #728e6e; --activity-3: #abc5a6; }
-.workout-heatmap-grid span { width: 100%; aspect-ratio: 1; border-radius: 1px; background: var(--color-bg-surface); box-shadow: inset 0 0 0 1px var(--color-border-hairline); }
+.workout-heatmap-grid { --activity-empty: #eef1f3; --activity-1: #b7e3c0; --activity-2: #7bc98d; --activity-3: #4caf6a; --activity-4: #2f8f4e; display: grid; width: 100%; grid-template-rows: repeat(7, auto); grid-auto-flow: column; gap: clamp(3px, .35vw, 5px); }
+[data-theme="dark"] .workout-heatmap-grid { --activity-empty: #27332b; --activity-1: #5d986b; --activity-2: #73b982; --activity-3: #8bd39a; --activity-4: #a8e3b2; }
+.workout-heatmap-grid span { width: 100%; aspect-ratio: 1; border-radius: 1px; background: var(--activity-empty); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-border-hairline) 72%, transparent); }
 .workout-heatmap-grid .is-empty { visibility: hidden; }
 .workout-heatmap-grid .level-1 { background: var(--activity-1); box-shadow: none; }
 .workout-heatmap-grid .level-2 { background: var(--activity-2); box-shadow: none; }
 .workout-heatmap-grid .level-3 { background: var(--activity-3); box-shadow: none; }
+.workout-heatmap-grid .level-4 { background: var(--activity-4); box-shadow: none; }
 .workout-heatmap-grid .is-future { background: var(--color-bg-surface); box-shadow: inset 0 0 0 1px var(--color-border-hairline); opacity: .45; }
 .workout-heatmap-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; color: var(--color-text-muted); font-family: var(--font-mono); font-size: 9px; }
 .workout-heatmap-legend { display: inline-flex; align-items: center; gap: 4px; }
-.workout-heatmap-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 1px; background: var(--color-bg-surface); box-shadow: inset 0 0 0 1px var(--color-border-hairline); }
-.workout-heatmap-legend .level-1 { background: #a7bca3; box-shadow: none; }
-.workout-heatmap-legend .level-2 { background: #708d6c; box-shadow: none; }
-.workout-heatmap-legend .level-3 { background: #365b33; box-shadow: none; }
-[data-theme="dark"] .workout-heatmap-legend .level-1 { background: #4b6149; }
-[data-theme="dark"] .workout-heatmap-legend .level-2 { background: #728e6e; }
-[data-theme="dark"] .workout-heatmap-legend .level-3 { background: #abc5a6; }
+.workout-heatmap-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 1px; background: #eef1f3; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-border-hairline) 72%, transparent); }
+.workout-heatmap-legend .level-1 { background: #b7e3c0; box-shadow: none; }
+.workout-heatmap-legend .level-2 { background: #7bc98d; box-shadow: none; }
+.workout-heatmap-legend .level-3 { background: #4caf6a; box-shadow: none; }
+.workout-heatmap-legend .level-4 { background: #2f8f4e; box-shadow: none; }
+[data-theme="dark"] .workout-heatmap-legend { --legend-empty: #27332b; }
+[data-theme="dark"] .workout-heatmap-legend i { background: var(--legend-empty); }
+[data-theme="dark"] .workout-heatmap-legend .level-1 { background: #5d986b; }
+[data-theme="dark"] .workout-heatmap-legend .level-2 { background: #73b982; }
+[data-theme="dark"] .workout-heatmap-legend .level-3 { background: #8bd39a; }
+[data-theme="dark"] .workout-heatmap-legend .level-4 { background: #a8e3b2; }
 .workout-map { width: 100%; height: 320px; overflow: hidden; background: var(--color-bg-surface); }
 .workout-map-shell { position: relative; overflow: hidden; background: var(--color-bg-surface); }
 .workout-map-shell > div { position: absolute; inset: 0; }
@@ -874,8 +879,8 @@ html .artalk-container.artalk .atk-list > .atk-list-footer .atk-copyright { padd
 
 /* 归档页按年与月分层，但条目继续沿用首页内容语法。 */
 /* 热力图不再自己收尾画线：下面的年标题自带一条，留 56px 就够断句 */
-.archive-activity { --activity-1: #a7bca3; --activity-2: #708d6c; --activity-3: #365b33; margin-bottom: var(--space-section); padding-bottom: 0; border-bottom: 0; }
-[data-theme="dark"] .archive-activity { --activity-1: #4b6149; --activity-2: #728e6e; --activity-3: #abc5a6; }
+.archive-activity { --activity-empty: #eef1f3; --activity-1: #b7e3c0; --activity-2: #7bc98d; --activity-3: #4caf6a; --activity-4: #2f8f4e; margin-bottom: var(--space-section); padding-bottom: 0; border-bottom: 0; }
+[data-theme="dark"] .archive-activity { --activity-empty: #27332b; --activity-1: #5d986b; --activity-2: #73b982; --activity-3: #8bd39a; --activity-4: #a8e3b2; }
 .archive-activity-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
 .archive-activity-heading p { margin: 0; }
 .archive-activity-heading h2 { margin: 4px 0 0; color: var(--color-text-primary); font-size: 20px; font-weight: 600; }
@@ -886,10 +891,11 @@ html .artalk-container.artalk .atk-list > .atk-list-footer .atk-copyright { padd
 .archive-activity-months { display: grid; gap: 3px; height: 18px; color: var(--color-text-muted); font-family: var(--font-mono); font-size: 9px; line-height: 1; }
 .archive-activity-months span { white-space: nowrap; }
 .archive-activity-grid { display: grid; grid-template-rows: repeat(7, 9px); grid-auto-flow: column; grid-auto-columns: 9px; gap: 3px; width: max-content; }
-:is(.archive-activity-day, .archive-activity-grid > span, .archive-activity-grid > button) { display: block; width: 9px; height: 9px; border-radius: 1px; background: var(--color-bg-surface); box-shadow: inset 0 0 0 1px var(--color-border-hairline); }
+:is(.archive-activity-day, .archive-activity-grid > span, .archive-activity-grid > button) { display: block; width: 9px; height: 9px; border-radius: 1px; background: var(--activity-empty); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-border-hairline) 72%, transparent); }
 :is(.archive-activity-day, .archive-activity-grid > span, .archive-activity-grid > button).level-1 { background: var(--activity-1); box-shadow: none; }
 :is(.archive-activity-day, .archive-activity-grid > span, .archive-activity-grid > button).level-2 { background: var(--activity-2); box-shadow: none; }
 :is(.archive-activity-day, .archive-activity-grid > span, .archive-activity-grid > button).level-3 { background: var(--activity-3); box-shadow: none; }
+:is(.archive-activity-day, .archive-activity-grid > span, .archive-activity-grid > button).level-4 { background: var(--activity-4); box-shadow: none; }
 .archive-activity-grid > .is-outside { visibility: hidden; }
 .archive-activity-grid > button { padding: 0; border: 0; cursor: pointer; }
 .archive-activity-grid > button:disabled { cursor: default; }

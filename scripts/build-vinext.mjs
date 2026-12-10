@@ -12,6 +12,15 @@ const workerPackage = {
   ...nextPackage,
   type: 'module',
   engines: { node: '^22.12.0 || >=24.0.0' },
+  allowScripts: [
+    'esbuild',
+    'unrs-resolver',
+    'workerd',
+    'rolldown',
+    '@rolldown/binding-darwin-arm64',
+    'lightningcss',
+    'lightningcss-darwin-arm64',
+  ],
   dependencies: {
     ...nextPackage.dependencies,
     '@cloudflare/vite-plugin': '2.0.0-rc.8',
@@ -51,7 +60,12 @@ function run(command, args) {
   if (result.status !== 0) process.exit(result.status ?? 1)
 }
 
-run('npm', ['install', '--include=optional', '--no-fund', '--no-audit'])
+run('npm', [
+  'install',
+  '--include=optional',
+  '--no-fund',
+  '--no-audit',
+])
 run(process.execPath, ['scripts/bundle-data.mjs'])
 run(process.execPath, ['node_modules/vinext/dist/cli.js', 'check'])
 run(process.execPath, ['node_modules/vite/bin/vite.js', 'build'])

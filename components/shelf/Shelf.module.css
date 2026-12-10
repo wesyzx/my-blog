@@ -163,14 +163,19 @@
   inset: 0;
   border-radius: inherit;
   overflow: hidden;
-  background: var(--color-bg-surface);
-  box-shadow: 0 12px 25px rgb(0 0 0 / .17);
+  background: transparent;
+  box-shadow: none;
   transition: translate .16s ease-out, transform .25s ease, opacity .25s ease;
 }
 
 .mediaArtwork img {
   object-fit: cover;
   user-select: none;
+  mix-blend-mode: multiply;
+}
+
+:global([data-theme="dark"]) .mediaArtwork img {
+  mix-blend-mode: normal;
 }
 
 .mediaPosters .mediaItem:not([aria-current="true"]) .mediaArtwork {

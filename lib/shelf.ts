@@ -51,8 +51,9 @@ export interface ShelfData {
 const bundled = bundledShelf as unknown as ShelfData
 
 export function getShelfOrigin() {
+  // Cloudflare Workers may not expose NODE_ENV; production must still use the live snapshot.
   const configured = process.env.MEDIA_API_URL ?? process.env.SHELF_API_URL ??
-    (process.env.NODE_ENV === 'production' ? 'https://media.215320.xyz' : '')
+    (process.env.NODE_ENV === 'development' ? '' : 'https://media.215320.xyz')
   try {
     const endpoint = new URL(configured)
     const loopback = endpoint.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname)

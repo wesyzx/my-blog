@@ -22,10 +22,17 @@ jobs:
         run: |
           set -euo pipefail
           workdir="$(mktemp -d)"
-          npx --yes wrangler r2 object list blog-shelf --remote --json > "$workdir/objects.json"
-          jq -r '.[].key' "$workdir/objects.json" | while IFS= read -r key; do
+          npx --yes wrangler r2 object get blog-shelf/snapshot.json --remote --file "$workdir/snapshot.json"
+          {
+            printf '%s\n' snapshot.json
+            jq -r '.items[].cover | "media/" + .' "$workdir/snapshot.json"
+          } | while IFS= read -r key; do
             safe="${key//\//__}"
-            npx --yes wrangler r2 object get "blog-shelf/$key" --remote --file "$workdir/$safe"
+            if [ "$key" != snapshot.json ]; then
+              npx --yes wrangler r2 object get "blog-shelf/$key" --remote --file "$workdir/$safe"
+            else
+              cp "$workdir/snapshot.json" "$workdir/$safe"
+            fi
             content_type="$(file --brief --mime-type "$workdir/$safe")"
             npx --yes wrangler r2 object put "blog-media/$key" --remote \
               --file "$workdir/$safe" --content-type "$content_type"

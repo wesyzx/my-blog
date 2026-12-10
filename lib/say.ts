@@ -2,6 +2,10 @@ import 'server-only'
 import { fetchUpstream } from '@/lib/fetch-upstream'
 import { cache } from 'react'
 import { SAY_SNAPSHOT_PATH, parseSaySnapshot } from './say-contract.mjs'
+import { getEdgeKV, readEdgeKVJson, writeEdgeKVJson } from './edgeone-kv'
+
+const SAY_KV_KEY = 'say/snapshot'
+const SAY_KV_MAX_AGE_MS = 5 * 60 * 1000
 
 export { formatSayDate, SAY_COMMENTS_ANCHOR, sayExcerpt, sayHref, sayImageUrl, sayLabel } from './say-display'
 
@@ -19,6 +23,13 @@ export function getSayOrigin() {
 }
 
 export const getSayData = cache(async () => {
+  const kv = getEdgeKV('SAY_KV')
+  if (kv) {
+    const cached = await readEdgeKVJson<unknown>(kv, SAY_KV_KEY, SAY_KV_MAX_AGE_MS)
+    const parsed = cached ? parseSaySnapshot(cached) : null
+    if (parsed) return { entries: parsed.entries }
+  }
+
   const origin = getSayOrigin()
   if (!origin) return null
   try {
@@ -27,7 +38,9 @@ export const getSayData = cache(async () => {
     }, 'say')
     if (!response.ok) return null
     const snapshot = parseSaySnapshot(await response.json())
-    return snapshot ? { entries: snapshot.entries } : null
+    if (!snapshot) return null
+    if (kv) void writeEdgeKVJson(kv, SAY_KV_KEY, snapshot)
+    return { entries: snapshot.entries }
   } catch {
     return null
   }

@@ -41,7 +41,8 @@ function list(value) {
 const options = {
   token: arg('token') || process.env.NEODB_TOKEN || '',
   categories: list(arg('categories', 'book,movie,tv,music')),
-  shelves: list(arg('shelf', 'complete,progress')),
+  // 博客展示所有公开标记；NAS 下载筛选由快捷指令单独控制，不能复用这里的列表。
+  shelves: list(arg('shelf', 'wishlist,progress,complete')),
   subjects: list(arg('subjects')),
   limit: Number.parseInt(arg('limit', '0'), 10) || 0,
   delay: Number.parseInt(arg('delay', '300'), 10) || 0,

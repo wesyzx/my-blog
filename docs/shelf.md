@@ -1,7 +1,7 @@
 # 书架运行时快照
 
 书影音页面的数据不再由构建期读取仓库里的 `content/shelf.json`。`scripts/sync-neodb-shelf.mjs`
-把 NeoDB 的「读过 / 在读」条目整理成快照，封面按内容哈希上传到 R2，站点在请求 `/shelf` 时读取。
+把 NeoDB 的「想看 / 在看 / 看完」等公开标记整理成快照，封面按内容哈希上传到 R2，站点在请求 `/shelf` 时读取。
 这样每天的书架同步只写 Cloudflare，不产生 Git 提交，也就不再触发 EdgeOne 构建。
 
 ## 结构
@@ -40,8 +40,8 @@ GitHub 侧：
 - secret `SHELF_PUBLISH_TOKEN`：和 Worker secret 相同的值。
 - 变量 `SHELF_PUBLISH_URL`（可选）：默认 `https://shelf.215320.xyz`。
 
-工作流 `.github/workflows/shelf-sync.yml` 每天 07:15（Asia/Shanghai）运行
-`node scripts/sync-neodb-shelf.mjs --replace --prune --publish`。它只有 `contents: read`，
+工作流 `.github/workflows/shelf-sync.yml` 每天运行
+`node scripts/sync-neodb-shelf.mjs --replace --prune --publish`。同步脚本默认收集 `wishlist,progress,complete`，因此博客会显示想看、在看、看完；也可以用 `--shelf=` 显式覆盖展示范围。它只有 `contents: read`，
 没有提交步骤，也不需要在 CI 里装依赖。两个 secret 任一缺失时打印提示并跳过。
 
 ## 本地验收
@@ -66,6 +66,12 @@ NEODB_TOKEN=... npm run shelf:sync:neodb -- --replace --prune --publish
 
 需要核对线上时，先看 `GET /v1/snapshot` 的 `revision`、`syncedAt` 和条目数，再抽读一张
 `/v1/media/<digest>` 的 `Content-Type` 与 `Cache-Control`（应为长缓存、immutable）。
+
+## 博客展示与 NAS 下载
+
+NeoDB 的状态是博客展示数据，不应该直接当作 NAS 下载命令：博客需要保留全部公开标记，NAS 默认仍只下载 `wishlist`（想看），避免把在看或看完的条目再次拉取。快捷指令侧应继续使用独立的下载筛选条件，例如只保留 `shelf_type == wishlist`；如果将来要下载在看，改快捷指令的筛选即可，不需要改变博客同步。
+
+当前仓库没有可维护的 NAS 快捷指令源文件，因此这次不应伪造一个同步文件。若快捷指令是手机本地编排的，只需确认它仍按 NeoDB 的 `wishlist` 筛选；若它调用博客快照，则应读取条目状态后筛选 `status == mark`，不要把所有博客条目都下载。
 
 ## 回退
 

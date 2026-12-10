@@ -38,6 +38,12 @@ const COVER_ASPECT = 2 / 3
 const PERSPECTIVE = 2200
 const COVER_POP_DEPTH = 0.2
 
+function statusLabel(status: ShelfItem['status']) {
+  if (status === 'done') return '看完'
+  if (status === 'doing') return '在看'
+  return '想看'
+}
+
 export default function ShelfStage({ items, onOpen }: ShelfStageProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -461,7 +467,9 @@ export default function ShelfStage({ items, onOpen }: ShelfStageProps) {
                   if (event.pointerType === 'mouse') handleHover(index)
                 }}
                 onPointerLeave={clearHoverTimer}
-              />
+              >
+                <span className={`${styles.statusBadge} ${styles[`status${item.status}`]}`}>{statusLabel(item.status)}</span>
+              </div>
             </div>
           ))}
         </div>

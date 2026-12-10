@@ -27,7 +27,7 @@ const DONE_LABEL: Record<ShelfItem['kind'], string> = {
 
 function statusLabel(item: ShelfItem) {
   if (item.status === 'done') return DONE_LABEL[item.kind]
-  return item.status === 'doing' ? '进行中' : '想看的'
+  return item.status === 'doing' ? '在看' : '想看'
 }
 
 const SOURCE_LABEL = {

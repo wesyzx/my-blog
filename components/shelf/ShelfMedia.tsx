@@ -22,6 +22,12 @@ function cardStep(track: HTMLDivElement) {
   return first && second ? second.getBoundingClientRect().left - first.getBoundingClientRect().left : 0
 }
 
+function statusLabel(item: ShelfItem) {
+  if (item.status === 'done') return '看完'
+  if (item.status === 'doing') return '在看'
+  return '想看'
+}
+
 function centerCard(track: HTMLDivElement, index: number) {
   const target = Math.max(0, Math.min(index, track.childElementCount - 1))
   track.scrollTo({
@@ -273,6 +279,7 @@ export default function ShelfMedia({ items, kind, label, onOpen }: ShelfMediaPro
               </span>
               <span className={styles.mediaTitle}>{item.title}</span>
               {subtitle && <span className={styles.mediaSubtitle}>{subtitle}</span>}
+              <span className={`${styles.statusBadge} ${styles[`status${item.status}`]}`}>{statusLabel(item)}</span>
             </button>
           )
         })}

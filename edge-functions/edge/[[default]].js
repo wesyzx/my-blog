@@ -211,7 +211,7 @@ async function fetchShelfSnapshot(origin) {
 
 /** 读 KV；冷启动或过期时刷新，刷新本身不阻塞响应。 */
 async function serveShelf(context, rest) {
-  const envName = (context.env && context.env.EDGE_SHELF_KV_BINDING) || 'SHELF_KV'
+  const envName = (context.env && (context.env.EDGE_MEDIA_KV_BINDING || context.env.EDGE_SHELF_KV_BINDING)) || 'MEDIA_KV'
   const kv = resolveKV(context, envName)
   const origin = shellOrigin(context)
   if (!kv) return { kv: false, response: await proxySource(context, 'shelf', rest) }
@@ -488,7 +488,7 @@ async function proxySource(context, source, rest) {
 }
 
 async function probe(context, url) {
-  const envName = (context.env && context.env.EDGE_SHELF_KV_BINDING) || 'SHELF_KV'
+  const envName = (context.env && (context.env.EDGE_MEDIA_KV_BINDING || context.env.EDGE_SHELF_KV_BINDING)) || 'MEDIA_KV'
   const kv = resolveKV(context, envName)
   const result = {
     runtime: {

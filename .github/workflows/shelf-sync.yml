@@ -26,7 +26,8 @@ jobs:
       - name: Sync NeoDB shelf
         env:
           NEODB_TOKEN: ${{ secrets.NEODB_TOKEN }}
-          SHELF_PUBLISH_URL: ${{ vars.SHELF_PUBLISH_URL || 'https://shelf.215320.xyz' }}
+          MEDIA_PUBLISH_URL: ${{ vars.MEDIA_PUBLISH_URL || vars.SHELF_PUBLISH_URL || 'https://media.215320.xyz' }}
+          SHELF_PUBLISH_URL: ${{ vars.MEDIA_PUBLISH_URL || vars.SHELF_PUBLISH_URL || 'https://media.215320.xyz' }}
           SHELF_PUBLISH_TOKEN: ${{ secrets.SHELF_PUBLISH_TOKEN }}
         run: |
           if [ -z "$NEODB_TOKEN" ]; then

@@ -51,8 +51,8 @@ export interface ShelfData {
 const bundled = bundledShelf as unknown as ShelfData
 
 export function getShelfOrigin() {
-  const configured = process.env.SHELF_API_URL ??
-    (process.env.NODE_ENV === 'production' ? 'https://shelf.215320.xyz' : '')
+  const configured = process.env.MEDIA_API_URL ?? process.env.SHELF_API_URL ??
+    (process.env.NODE_ENV === 'production' ? 'https://media.215320.xyz' : '')
   try {
     const endpoint = new URL(configured)
     const loopback = endpoint.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname)

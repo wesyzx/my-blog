@@ -87,7 +87,7 @@ export function snapshotWorker({
         const id = pathname.startsWith(mediaPath) ? pathname.slice(mediaPath.length) : ''
         const media = id.length === 64 && digestPattern.test(id)
         if (pathname !== snapshotPath && !media) return error(404, 'Not found')
-        const bucket = env[bucketBinding]
+        const bucket = Array.isArray(bucketBinding) ? bucketBinding.map((name) => env[name]).find(Boolean) : env[bucketBinding]
         if (request.method === 'PUT') {
           if (!await authorized(request, env[tokenBinding])) return error(401, 'Unauthorized')
           return await (media ? uploadMedia(request, bucket, id) : publishSnapshot(request, bucket))

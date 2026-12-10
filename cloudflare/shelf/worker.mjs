@@ -5,7 +5,7 @@ import {
 import { snapshotWorker } from '../snapshot-worker.mjs'
 
 export default snapshotWorker({
-  bucketBinding: 'SHELF_BUCKET',
+  bucketBinding: ['MEDIA_BUCKET', 'SHELF_BUCKET'],
   tokenBinding: 'SHELF_PUBLISH_TOKEN',
   snapshotPath: SHELF_SNAPSHOT_PATH,
   mediaPath: SHELF_MEDIA_PATH,

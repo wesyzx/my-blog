@@ -1,0 +1,33 @@
+name: migrate-media-bucket
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Copy blog-shelf to blog-media
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          workdir="$(mktemp -d)"
+          npx --yes wrangler r2 object list blog-shelf --remote --json > "$workdir/objects.json"
+          jq -r '.[].key' "$workdir/objects.json" | while IFS= read -r key; do
+            safe="${key//\//__}"
+            npx --yes wrangler r2 object get "blog-shelf/$key" --remote --file "$workdir/$safe"
+            content_type="$(file --brief --mime-type "$workdir/$safe")"
+            npx --yes wrangler r2 object put "blog-media/$key" --remote \
+              --file "$workdir/$safe" --content-type "$content_type"
+            rm -f "$workdir/$safe"
+          done

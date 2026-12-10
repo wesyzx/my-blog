@@ -1,12 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "blog-shelf",
+  "name": "blog-meida",
   "main": "worker.mjs",
   "compatibility_date": "2026-06-01",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "shelf.215320.xyz", "custom_domain": true }],
+  "routes": [{ "pattern": "media.215320.xyz", "custom_domain": true }],
   "r2_buckets": [
-    { "binding": "SHELF_BUCKET", "bucket_name": "blog-shelf" }
+    { "binding": "MEDIA_BUCKET", "bucket_name": "blog-shelf" }
   ]
 }

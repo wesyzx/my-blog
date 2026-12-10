@@ -7,6 +7,6 @@
   "preview_urls": false,
   "routes": [{ "pattern": "media.215320.xyz", "custom_domain": true }],
   "r2_buckets": [
-    { "binding": "MEDIA_BUCKET", "bucket_name": "blog-shelf" }
+    { "binding": "MEDIA_BUCKET", "bucket_name": "blog-media" }
   ]
 }

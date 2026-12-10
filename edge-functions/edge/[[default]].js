@@ -582,6 +582,22 @@ async function probe(context, url) {
           : [],
       }
     })(),
+    say: (() => {
+      const binding = sourceKV(context, 'say')
+      return {
+        bindingName: (context.env && context.env.SAY_KV_BINDING) || 'SAY_KV',
+        bound: !!binding,
+        methods: binding ? ['get', 'put', 'set', 'delete', 'list'].filter((name) => typeof binding[name] === 'function') : [],
+      }
+    })(),
+    workouts: (() => {
+      const binding = sourceKV(context, 'workouts')
+      return {
+        bindingName: (context.env && context.env.WORKOUTS_KV_BINDING) || 'WORKOUTS_KV',
+        bound: !!binding,
+        methods: binding ? ['get', 'put', 'set', 'delete', 'list'].filter((name) => typeof binding[name] === 'function') : [],
+      }
+    })(),
     now: new Date().toISOString(),
   }
 

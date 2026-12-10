@@ -43,7 +43,7 @@ export default function SiteSidebar() {
         </nav>
 
         <div className="sidebar-foot">
-          <p className="sidebar-verse">你只能用自己的眼睛去经历你自己的生活</p>
+          <p className="sidebar-verse">你只能用自己的眼睛<br />去经历你自己的生活</p>
         </div>
       </div>
     </aside>

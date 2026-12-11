@@ -2,7 +2,6 @@ import { createElement, Fragment, type ReactNode } from 'react'
 import type { Nodes } from 'mdast'
 import MarkdownImage from '@/components/MarkdownImage'
 import { parsePostMarkdown, safePostUrl } from '@/lib/post-markdown.mjs'
-import { edgeMediaUrl } from '@/lib/media-route'
 
 export default function PostMarkdown({ source }: { source: string }) {
   const { root, definitions } = parsePostMarkdown(source)
@@ -28,8 +27,7 @@ export default function PostMarkdown({ source }: { source: string }) {
       case 'imageReference': {
         const target = node.type === 'image' ? node : definitions.get(node.identifier)
         const rawSrc = safePostUrl(target?.url ?? '', true)
-        const postHash = rawSrc.match(/^\/posts\/media\/([a-f0-9]{64})$/)?.[1]
-        const src = postHash ? (edgeMediaUrl('posts', postHash) || rawSrc) : rawSrc
+        const src = rawSrc
         return src ? <MarkdownImage src={src} alt={node.alt ?? ''} title={target?.title ?? undefined} /> : node.alt
       }
       case 'link':

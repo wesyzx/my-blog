@@ -7,6 +7,7 @@ import { MAX_POSTS_SNAPSHOT_BYTES, POSTS_SNAPSHOT_PATH, parsePostsSnapshot } fro
 import { readLimited } from './read-limited.mjs'
 import { safePostUrl } from './post-markdown.mjs'
 import { coverOf } from './post-cover.mjs'
+import { fetchEdgeKVProxy } from './edgeone-kv'
 
 export interface PostMeta {
   slug: string
@@ -59,6 +60,13 @@ export const getAllPosts = cache(async (): Promise<Post[] | null> => {
   const origin = getPostsOrigin()
   if (!origin) return null
   try {
+    const proxy = await fetchEdgeKVProxy('posts')
+    if (proxy) {
+      try {
+        const snapshot = parsePostsSnapshot(await proxy.json())
+        if (snapshot) return snapshot.entries.map(withCover)
+      } catch {}
+    }
     const response = await fetchUpstream(new URL(POSTS_SNAPSHOT_PATH, origin), {
       cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(3_000),
     }, 'posts')

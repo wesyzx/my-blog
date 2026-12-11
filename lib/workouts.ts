@@ -1,7 +1,7 @@
 import 'server-only'
 import { fetchUpstream } from '@/lib/fetch-upstream'
 import { normalizeRoutesData, normalizeWorkoutsData } from '@/lib/workouts-schema'
-import { getEdgeKV, readEdgeKVJson, writeEdgeKVJson } from '@/lib/edgeone-kv'
+import { EDGE_KV_KEYS, fetchEdgeKVProxy } from '@/lib/edgeone-kv'
 
 const DEFAULT_ORIGIN = 'https://workouts.215320.xyz'
 const LEGACY_ORIGIN = 'https://workouts.wesyzx.workers.dev'
@@ -76,18 +76,18 @@ function snapshotReader<T>(getUrl: () => URL | null, normalize: (payload: unknow
   let cached: { url: string; expires: number; result: Promise<SnapshotResult<T>> } | undefined
 
   return async (): Promise<SnapshotResult<T>> => {
-    const kv = getEdgeKV('WORKOUTS_KV')
-    if (kv) {
-      const cached = await readEdgeKVJson<unknown>(kv, kvKey, FRESH_MS)
-      const data = cached == null ? null : normalize(cached)
-      if (data) return { ok: true, data }
+    const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
+    const proxy = await fetchEdgeKVProxy(kvKey === EDGE_KV_KEYS.workoutRoutes ? 'workoutRoutes' : 'workouts', signal)
+    if (proxy) {
+      try {
+        const data = normalize(await proxy.json())
+        if (data) return { ok: true, data }
+      } catch {}
     }
-
     const url = getUrl()
     if (!url) return { ok: false, status: 503, error: 'snapshot_not_configured' }
     if (cached?.url === url.href && Date.now() < cached.expires) return cached.result
 
-    const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
     const result = (async (): Promise<SnapshotResult<T>> => {
       try {
         const response = await fetchUpstream(url, {
@@ -99,7 +99,6 @@ function snapshotReader<T>(getUrl: () => URL | null, normalize: (payload: unknow
         }, 'workouts')
         const data = normalize(await readJson(response))
         if (!data) throw new Error('Invalid snapshot contract')
-        if (kv) void writeEdgeKVJson(kv, kvKey, data)
         return { ok: true, data }
       } catch {
         return signal.aborted
@@ -116,8 +115,8 @@ function snapshotReader<T>(getUrl: () => URL | null, normalize: (payload: unknow
   }
 }
 
-export const getWorkoutsData = snapshotReader(workoutsUrl, normalizeWorkoutsData, 'workouts/snapshot')
-export const getWorkoutRoutes = snapshotReader(routesUrl, normalizeRoutesData, 'workouts/routes')
+export const getWorkoutsData = snapshotReader(workoutsUrl, normalizeWorkoutsData, EDGE_KV_KEYS.workouts)
+export const getWorkoutRoutes = snapshotReader(routesUrl, normalizeRoutesData, EDGE_KV_KEYS.workoutRoutes)
 
 export function workoutSnapshotResponse<T>(result: SnapshotResult<T>) {
   if (!result.ok) {

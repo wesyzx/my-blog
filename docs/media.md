@@ -15,21 +15,15 @@ Cloudflare 资源的实际名称，不要改成新的 Worker 名称。
 仓库中的 `cloudflare/shelf/` 目录暂时保留历史目录名，以避免破坏已有部署脚本；其
 Wrangler 配置和 Worker 绑定已经对齐上述线上命名。
 
-## EdgeOne KV
+## 内容快照与缩略图边界
 
-EdgeOne 已创建以下命名空间，边缘函数绑定名保持不变：
+书影音 JSON 快照由独立 Edge Function 通过统一的 `MY_BLOG_KV` 加速，具体代理、key
+和刷新方式见 `docs/edgeone-kv.md`。KV 只缓存已校验的 JSON 快照，绝不承载缩略图
+或其他二进制。
 
-- `MEDIA_KV` → `BLOG_MEDIA_KV` (`ns-76nlbMhiBisD`，已绑定到 Makers 项目 `my-blog`)
-- 原 `BLOG_SHELF_KV` 已在迁移验收后删除
-- `POSTS_KV` → `BLOG_POSTS_KV` (`ns-a5Pey4Up429D`)
-- `SAY_KV` → `BLOG_SAY_KV` (`ns-eR6YsLxWKBzr`，已绑定到 Makers 项目 `my-blog`)
-- `WORKOUTS_KV` → `BLOG_WORKOUTS_KV` (`ns-riSshhYjwZ59`，已绑定到 Makers 项目 `my-blog`)
-
-KV 缓存动态 JSON 快照、索引和正文；小于 `1000000` 字节的公开书影音封面、说说配图和博文图片
-可由 `/edge/media/<source>/v1/media/<sha256>` 同站入口读入 `MEDIA_KV`，使用
-`put(ArrayBuffer)` 保存、`get(key, { type: 'arrayBuffer' })` 读取；恰好及超过阈值继续走 R2。
-KV 未命中或不可用时回源对应 R2 Worker，仍由活动快照决定是否公开。大图和运动附件不改链路。
-媒体快照更新通过运行时 Worker/R2 生效，不触发主站重新构建。
+封面原图和附件继续由 `media.215320.xyz` 的 Worker/R2 路径提供；博客缩略图走
+Node runtime 的 `app/thumbs/[...key]/route.ts` 与 Pages Blob。媒体快照更新通过
+发布流程和运行时 Worker/R2 生效，不触发主站重新构建。
 
 ## 自动部署
 

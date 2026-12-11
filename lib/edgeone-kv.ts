@@ -1,32 +1,29 @@
 import 'server-only'
 
-type EdgeKV = {
-  get(key: string): Promise<string | null>
-  put(key: string, value: string): Promise<unknown>
-}
+export const EDGE_KV_PROXY_ENV = 'EDGE_KV_PROXY_URL'
+export const EDGE_KV_KEYS = {
+  posts: 'posts/snapshot',
+  say: 'say/snapshot',
+  workouts: 'workouts/snapshot',
+  workoutRoutes: 'workouts/routes',
+  media: 'media/snapshot',
+} as const
 
-/** Makers 绑定在运行时以同名全局变量提供；不存在时安全回退到公网 Worker。 */
-export function getEdgeKV(name: string): EdgeKV | null {
-  const candidate = (globalThis as Record<string, unknown>)[name]
-  if (!candidate || typeof candidate !== 'object') return null
-  const binding = candidate as Partial<EdgeKV>
-  return typeof binding.get === 'function' && typeof binding.put === 'function'
-    ? binding as EdgeKV
-    : null
-}
-
-export async function readEdgeKVJson<T>(kv: EdgeKV, key: string, maxAgeMs: number): Promise<T | null> {
+export function getEdgeKVProxyUrl(resource: string): URL | null {
+  const base = process.env[EDGE_KV_PROXY_ENV]?.trim()
+  if (!base || !/^[a-z0-9-]+$/.test(resource)) return null
   try {
-    const raw = await kv.get(key)
-    if (!raw) return null
-    const record = JSON.parse(raw) as { fetchedAt?: number; body?: T }
-    if (typeof record.fetchedAt !== 'number' || Date.now() - record.fetchedAt > maxAgeMs) return null
-    return record.body ?? null
-  } catch {
-    return null
-  }
+    const url = new URL(base)
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) return null
+    return new URL(resource, `${url.toString().replace(/\/$/, '')}/`)
+  } catch { return null }
 }
 
-export function writeEdgeKVJson<T>(kv: EdgeKV, key: string, body: T) {
-  return kv.put(key, JSON.stringify({ fetchedAt: Date.now(), body })).catch(() => {})
+export async function fetchEdgeKVProxy(resource: string, signal?: AbortSignal): Promise<Response | null> {
+  const url = getEdgeKVProxyUrl(resource)
+  if (!url) return null
+  try {
+    const response = await fetch(url, { cache: 'no-store', redirect: 'error', signal: signal ?? AbortSignal.timeout(1500), headers: { accept: 'application/json' } })
+    return response.ok ? response : null
+  } catch { return null }
 }

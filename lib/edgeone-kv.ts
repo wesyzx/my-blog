@@ -22,8 +22,25 @@ export function getEdgeKVProxyUrl(resource: string): URL | null {
 export async function fetchEdgeKVProxy(resource: string, signal?: AbortSignal): Promise<Response | null> {
   const url = getEdgeKVProxyUrl(resource)
   if (!url) return null
+  // Bound only the proxy attempt. The workouts reader reuses its original
+  // signal for the origin, so a slow KV must not exhaust that entire budget.
+  const international = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' && url.hostname === 'www.guanyan.me'
+  const budget = international ? AbortSignal.timeout(450) : undefined
+  const attempt = budget && signal ? AbortSignal.any([budget, signal]) : budget ?? signal ?? AbortSignal.timeout(1500)
+  const started = performance.now()
+  let outcome = 'error'
   try {
-    const response = await fetch(url, { cache: 'no-store', redirect: 'error', signal: signal ?? AbortSignal.timeout(1500), headers: { accept: 'application/json' } })
-    return response.ok ? response : null
-  } catch { return null }
+    const response = await fetch(url, { cache: 'no-store', redirect: 'error', signal: attempt, headers: { accept: 'application/json' } })
+    outcome = response.headers.get('x-edge-kv') || String(response.status)
+    if (response.ok) return response
+    await response.body?.cancel()
+    return null
+  } catch {
+    if (attempt.aborted) outcome = 'timeout'
+    return null
+  } finally {
+    if (international && process.env.BLOG_UPSTREAM_TIMING === '1') {
+      console.info(JSON.stringify({ event: 'blog_kv_headers', resource, outcome, durationMs: Math.round(performance.now() - started) }))
+    }
+  }
 }

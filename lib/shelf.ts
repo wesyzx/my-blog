@@ -51,6 +51,10 @@ export interface ShelfData {
 
 const bundled = bundledShelf as unknown as ShelfData
 
+export function isLiveShelf(data: ShelfData) {
+  return data !== bundled
+}
+
 export function getShelfOrigin() {
   // Cloudflare Workers may not expose NODE_ENV; production must still use the live snapshot.
   const configured = process.env.MEDIA_API_URL ?? process.env.SHELF_API_URL ??

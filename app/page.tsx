@@ -8,7 +8,7 @@ import { getAllGalleryItems } from '@/lib/gallery'
 import { galleryVideoPoster } from '@/lib/gallery-preview'
 import { getSayData, sayExcerpt, sayImageUrl } from '@/lib/say'
 import { getAllSiteUpdates } from '@/lib/site-updates'
-import { getShelfData } from '@/lib/shelf'
+import { getShelfData, isLiveShelf } from '@/lib/shelf'
 import { getWorkoutsData } from '@/lib/workouts'
 
 export const dynamic = 'force-dynamic'
@@ -32,8 +32,28 @@ function shelfKindLabel(kind: string) { return kind === 'book' ? '书籍' : kind
 function Section({ id, title, href, children }: { id: string; title: string; href: string; children: React.ReactNode }) {
   return <section className="home-section" aria-labelledby={id}><header className="home-section-heading"><h2 id={id}>{title}</h2><Link href={href} className="home-more">全部{title} <span aria-hidden="true">↗</span></Link></header>{children}</section>
 }
+// Only public data belongs here. Each warm instance has its own cache, and
+// gallery already handles its own freshness and withdrawal rules.
+function homeReader<T>(load: () => Promise<T>, valid: (data: T) => boolean) {
+  let current: { value: T; expires: number } | undefined
+  return async () => {
+    if (process.env.EDGEONE_INTERNATIONAL_HOME_CACHE !== '1') return load()
+    const start = Date.now()
+    if (current && start < current.expires) return current.value
+    const value = await load()
+    const expires = start + 15_000
+    if (valid(value) && (!current || expires > current.expires)) current = { value, expires }
+    return value
+  }
+}
+
+const homePosts = homeReader(getAllPosts, data => data !== null)
+const homeSay = homeReader(getSayData, data => data !== null)
+const homeShelf = homeReader(getShelfData, isLiveShelf)
+const homeWorkouts = homeReader(getWorkoutsData, result => result.ok)
+
 async function HomeContent() {
-  const [posts, say, albums, shelf, workouts] = await Promise.all([getAllPosts(), getSayData(), getAllGalleryItems(), getShelfData(), getWorkoutsData()])
+  const [posts, say, albums, shelf, workouts] = await Promise.all([homePosts(), homeSay(), getAllGalleryItems(), homeShelf(), homeWorkouts()])
   const updates = getAllSiteUpdates(posts ?? [], albums, say).filter(({ kind }) => kind === 'post' || kind === 'say' || kind === 'gallery')
   const endDate = new Date(); const startDate = new Date(endDate); startDate.setUTCDate(endDate.getUTCDate() - 364)
   const visibleUpdates = updates.filter((item) => { const date = itemDateKey(item.date); return date >= startDate.toISOString().slice(0, 10) && date <= endDate.toISOString().slice(0, 10) })

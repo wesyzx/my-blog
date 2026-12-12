@@ -11,7 +11,11 @@ const nextConfig: NextConfig = {
           .map(key => ({ type: 'header' as const, key })),
         { type: 'query' as const, key: '_rsc' },
       ],
-      headers: [{ key: 'Cache-Control', value: 'public, max-age=10, s-maxage=15, must-revalidate, durable' }],
+      // Makers otherwise derives a private edge policy from the dynamic SSR response.
+      headers: [
+        { key: 'Cache-Control', value: 'public, max-age=10, s-maxage=15, must-revalidate, durable' },
+        { key: 'EO-CDN-Cache-Control', value: 'public, s-maxage=15, durable' },
+      ],
     }] : []), {
       source: '/publish-status.json',
       headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }],

@@ -605,6 +605,7 @@ button { font: inherit; }
 .home-say-images--2, .home-say-images--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .home-say-images--3 img:first-child { grid-row: span 2; }
 .home-say-images img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: 5px; }
+.home-say-item--with-image .home-say-images img { width: 100%; height: 100%; }
 .home-say-item--with-image .home-say-images--1 img { border-radius: 0; }
 .home-say-item--with-image .home-say-images--2 img, .home-say-item--with-image .home-say-images--3 img { border-radius: 0; }
 .home-say-item--with-image .home-say-copy { position: absolute; inset: auto 0 0; gap: 7px; padding: 72px 18px 17px; color: #fff; background: linear-gradient(transparent, rgba(9, 16, 25, .9)); text-shadow: 0 1px 2px rgba(0, 0, 0, .45); z-index: 1; }

@@ -12,6 +12,7 @@ import { THUMB_WIDTHS, thumbKeyFromCover, thumbSourceUrl } from '../lib/thumbs.m
 
 const SITE = (process.env.THUMBS_URL || 'https://guanyan.me').replace(/\/+$/, '')
 const POSTS = (process.env.POSTS_API_URL || 'https://posts.215320.xyz').replace(/\/+$/, '')
+const SAY = (process.env.SAY_API_URL || 'https://say.215320.xyz').replace(/\/+$/, '')
 const IMAGE_RESIZE = (process.env.THUMB_RESIZE_ORIGIN || 'https://img.215320.xyz').replace(/\/+$/, '')
 const TOKEN = process.env.THUMBS_TOKEN || ''
 const DRY_RUN = process.argv.includes('--dry-run')
@@ -71,6 +72,17 @@ async function main() {
     for (const width of WIDTHS) jobs.push({ src: cover, width, slug: post.slug })
   }
 
+  const saySnapshot = await fetch(`${SAY}/v1/snapshot`, { headers: { Accept: 'application/json' } })
+  if (!saySnapshot.ok) throw new Error(`say snapshot ${saySnapshot.status}`)
+  const { entries: sayEntries = [] } = await saySnapshot.json()
+  for (const entry of sayEntries) {
+    for (const part of entry.parts ?? []) {
+      if (!part.image) continue
+      const src = `/say/media/${part.image}`
+      for (const width of WIDTHS) jobs.push({ src, width, slug: `say:${entry.id}` })
+    }
+  }
+
   let uploaded = 0
   let skipped = 0
   let bytes = 0
@@ -94,7 +106,7 @@ async function main() {
   }
 
   console.log(JSON.stringify({
-    posts: entries.length, jobs: jobs.length, uploaded, skipped, bytes, failures, dryRun: DRY_RUN,
+    posts: entries.length, say: sayEntries.length, jobs: jobs.length, uploaded, skipped, bytes, failures, dryRun: DRY_RUN,
   }, null, 2))
   if (failures.length > 0) process.exitCode = 1
 }

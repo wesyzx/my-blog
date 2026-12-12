@@ -33,6 +33,8 @@ test('回源地址：博文附件回 R2，相册图回 img worker', () => {
 
 test('从封面地址推 key', () => {
   assert.equal(thumbKeyFromCover(`/posts/media/${digest}`, 640), `640/posts/${digest}.webp`)
+  assert.equal(thumbKeyFromCover(`/say/media/${digest}`, 640), `640/say/${digest}.webp`)
+  assert.equal(thumbSourceUrl(`640/say/${digest}.webp`), `https://say.215320.xyz/v1/media/${digest}`)
   assert.equal(
     thumbKeyFromCover(`https://img.guanyan.me/webp/v2/full/3840/auto/${blogKey}`, 1200),
     `1200/${blogKey}`,

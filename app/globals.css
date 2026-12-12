@@ -599,8 +599,10 @@ button { font: inherit; }
 .home-say-item--fresh { grid-row: span 2; grid-template-columns: minmax(0, 1fr) auto; align-content: start; padding: 16px 18px; border-radius: 11px; background: var(--color-bg-surface); font-size: 15px; }
 .home-say-item--fresh span { grid-column: 1; }
 .home-say-item--fresh img { grid-column: 2; grid-row: 1 / span 2; }
+.home-say-item--fresh.home-say-item--with-image { min-height: 144px; }
+.home-say-item--fresh.home-say-item--with-image img { width: 112px; height: 112px; border-radius: 7px; }
 .home-say-item--short + .home-say-item--short { border-top: 1px solid var(--color-border-hairline); }
-@media (max-width: 540px) { .home-say { grid-template-columns: minmax(0, 1fr); } .home-say-item--fresh { grid-row: auto; margin-bottom: 8px; } }
+@media (max-width: 540px) { .home-say { grid-template-columns: minmax(0, 1fr); } .home-say-item--fresh { grid-row: auto; margin-bottom: 8px; } .home-say-item--fresh.home-say-item--with-image { min-height: 128px; } .home-say-item--fresh.home-say-item--with-image img { width: 96px; height: 96px; } }
 .home-say-item span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .home-say-item img { width: 56px; height: 56px; object-fit: cover; border-radius: 2px; }
 .home-say-item:hover span { color: var(--color-accent); }

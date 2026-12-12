@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
           .map(key => ({ type: 'header' as const, key })),
         { type: 'query' as const, key: '_rsc' },
       ],
-      headers: [{ key: 'Cache-Control', value: 'public, max-age=10, s-maxage=15, must-revalidate' }],
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=10, s-maxage=15, must-revalidate, durable' }],
     }] : []), {
       source: '/publish-status.json',
       headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }],

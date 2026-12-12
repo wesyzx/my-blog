@@ -10,6 +10,19 @@ import { getSayData, sayExcerpt, sayImageUrl } from '@/lib/say'
 import { getAllSiteUpdates } from '@/lib/site-updates'
 import { getShelfData, isLiveShelf } from '@/lib/shelf'
 import { getWorkoutsData } from '@/lib/workouts'
+import { thumbSources } from '@/lib/thumbs.mjs'
+
+function HomeSayImage({ digest, alt, small = false, split = false }: {
+  digest: string; alt: string; small?: boolean; split?: boolean
+}) {
+  const src = sayImageUrl(digest)
+  const dimensions = small ? { width: 72, height: 72 } : { width: 320, height: 240 }
+  const thumbs = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' ? thumbSources(src) : null
+  if (!thumbs) return <Image src={src} alt={alt} {...dimensions} unoptimized />
+  const sizes = small ? '72px' : split ? '(max-width: 720px) 46vw, 202px' : '(max-width: 720px) 92vw, 404px'
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img {...thumbs} {...dimensions} sizes={sizes} alt={alt} loading="lazy" decoding="async" />
+}
 
 export const dynamic = 'force-dynamic'
 
@@ -81,9 +94,11 @@ async function HomeContent() {
         {isFresh ? <>
           <span className="home-say-copy"><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span></span>
           {images.length > 0 && <span className={`home-say-images home-say-images--${Math.min(images.length, 3)}`} aria-label={`${images.length} 张配图`}>
-            {images.slice(0, 3).map((part, imageIndex) => <Image key={`${part.image}-${imageIndex}`} src={sayImageUrl(part.image)} alt={part.alt || `说说配图 ${imageIndex + 1}`} width={320} height={240} unoptimized />)}
+            {images.slice(0, 3).map((part, imageIndex) => (
+              <HomeSayImage key={part.image + imageIndex} digest={part.image} split={images.length > 1} alt={part.alt || '说说配图'} />
+            ))}
           </span>}
-        </> : <><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span>{image && <Image src={sayImageUrl(image.image)} alt={image.alt || '说说配图'} width={72} height={72} unoptimized />}</>}
+        </> : <><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span>{image && <HomeSayImage small digest={image.image} alt={image.alt || '说说配图'} />}</>}
       </Link>
     })}{!recentSay.length && <p className="empty-state">暂时还没有公开说说。</p>}</div></Section>
     <Section id="album-title" title="相册" href="/gallery"><div className="home-albums">{recentAlbums.map((album) => { const media = album.images.find((item) => item.kind !== 'video') ?? album.images[0]; const src = album.cover || (media?.kind === 'video' ? galleryVideoPoster(media) : media?.src); return <Link href={`/gallery/${encodeURIComponent(album.slug)}`} key={album.slug}>{src ? <Image src={src} alt={`${album.title}封面`} width={media?.width ?? 4} height={media?.height ?? 3} unoptimized /> : <span className="home-album-placeholder" aria-label={`${album.title}暂无封面`}>暂无封面</span>}<span><time dateTime={album.date}>{formatGalleryDate(album.date)}</time>{album.title}<b aria-hidden="true">↗</b></span></Link> })}{!recentAlbums.length && <p className="empty-state">暂时还没有公开相册。</p>}</div></Section>

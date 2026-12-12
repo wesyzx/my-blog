@@ -2,7 +2,17 @@ import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   async headers() {
-    return [{
+    const cacheHome = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' && process.env.BLOG_WORKERS_BUILD !== '1'
+    return [...(cacheHome ? [{
+      source: '/',
+      has: [{ type: 'header' as const, key: 'accept', value: 'text/html.*' }],
+      missing: [
+        ...['rsc', 'next-router-prefetch', 'next-router-state-tree', 'next-router-segment-prefetch', 'authorization', 'cookie']
+          .map(key => ({ type: 'header' as const, key })),
+        { type: 'query' as const, key: '_rsc' },
+      ],
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=0, s-maxage=15, must-revalidate' }],
+    }] : []), {
       source: '/publish-status.json',
       headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }],
     }, {

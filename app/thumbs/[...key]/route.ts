@@ -1,4 +1,6 @@
 import { getStore } from '@edgeone/pages-blob'
+import { after } from 'next/server'
+import { readLimited } from '@/lib/read-limited.mjs'
 import { THUMB_CACHE_CONTROL, THUMB_MAX_BYTES, THUMB_STORE, parseThumbPath, thumbSourceUrl, thumbVariantUrl } from '@/lib/thumbs.mjs'
 
 // Blob 只有 Node SDK；路由必须跑在 Node 运行时，不能是 edge。
@@ -35,9 +37,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ key
   const parsed = await keyFrom(params)
   if (!parsed) return new Response('Not found', { status: 404 })
 
+  const say = /^(640|1200)\/say\/[a-f0-9]{64}\.webp$/.test(parsed.key)
+  const autoFill = say && process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1'
   let blob: Blob | null = null
   try {
-    blob = await withDeadline(store().get(parsed.key, { type: 'blob' }), 2500)
+    blob = await withDeadline(store().get(parsed.key, { type: 'blob' }), autoFill ? 900 : 2500)
   } catch {
     blob = null
   }
@@ -45,7 +49,28 @@ export async function GET(_request: Request, { params }: { params: Promise<{ key
   if (!blob) {
     // 先交给已有 WebP 变体；变体不存在时才回原图，避免慢回退。
     const variant = thumbVariantUrl(parsed.key)
-    if (variant) return new Response(null, { status: 302, headers: { Location: variant, 'Cache-Control': 'no-store' } })
+    if (variant && autoFill) {
+      // Fetch only our fixed, content-addressed WebP variant. Public requests
+      // never supply the bytes to write or select an arbitrary upstream.
+      try {
+        const response = await fetch(variant, {
+          headers: { Accept: 'image/webp' }, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(4000),
+        })
+        if (response.status === 200 && response.headers.get('content-type')?.split(';')[0] === 'image/webp') {
+          const bytes = await readLimited(response, THUMB_MAX_BYTES)
+          if (bytes && bytes.length > 16 && Buffer.from(bytes.subarray(0, 12)).toString('latin1').match(/^RIFF[\s\S]{4}WEBP$/)) {
+            const body = Uint8Array.from(bytes).buffer
+            after(async () => {
+              try {
+                await withDeadline(store().set(parsed.key, body, { cacheControl: THUMB_CACHE_CONTROL }), 10000)
+              } catch { console.warn('Say thumbnail Blob write failed') }
+            })
+            return new Response(body, { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=300', 'X-Thumb': 'resized' } })
+          }
+        } else await response.body?.cancel()
+      } catch { /* A missing variant must not break the preview. */ }
+    }
+    if (variant && !say) return new Response(null, { status: 302, headers: { Location: variant, 'Cache-Control': 'no-store' } })
     const fallback = thumbSourceUrl(parsed.key)
     return fallback
       ? new Response(null, { status: 302, headers: { Location: fallback, 'Cache-Control': 'no-store' } })

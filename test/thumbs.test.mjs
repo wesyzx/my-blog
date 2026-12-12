@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseThumbPath, thumbKeyFromCover, thumbSourceUrl, thumbSources } from '../lib/thumbs.mjs'
+import { parseThumbPath, thumbKeyFromCover, thumbSourceUrl, thumbSources, thumbVariantUrl } from '../lib/thumbs.mjs'
 
 const digest = 'a'.repeat(64)
 const blogKey = ['blog', 'obsidian', '2026', '10', 'x.webp'].join('/')
@@ -61,4 +61,12 @@ test('封面 srcset 逐段编码，外部图继续用原方案', () => {
 
   assert.equal(thumbSources('https://example.com/cover.jpg'), null)
   assert.equal(thumbSources(''), null)
+})
+
+test('说说未预热时优先使用 Cloudflare WebP 变体', () => {
+  assert.equal(
+    thumbVariantUrl(`640/say/${digest}.webp`),
+    `https://img.215320.xyz/cdn-cgi/image/width=640,format=webp,quality=78/https://say.215320.xyz/v1/media/${digest}`,
+  )
+  assert.equal(thumbVariantUrl(`1200/say/${digest}.webp`), `https://img.215320.xyz/cdn-cgi/image/width=1200,format=webp,quality=78/https://say.215320.xyz/v1/media/${digest}`)
 })

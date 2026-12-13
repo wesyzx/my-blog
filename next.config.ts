@@ -11,11 +11,6 @@ const anonymousHtml = {
 }
 
 const nextConfig: NextConfig = {
-  async rewrites() {
-    return { beforeFiles: cacheHome ? [{
-      source: '/home-cache-check', destination: '/home-cache-check/public', ...anonymousHtml,
-    }] : [], afterFiles: [], fallback: [] }
-  },
   async headers() {
     return [...(cacheHome ? [{
       source: '/',

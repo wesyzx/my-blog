@@ -27,13 +27,12 @@ REASONS = {
     "r2_cleanup_response": "R2 清理接口返回了无法识别的结果，请检查 Worker 日志。",
     "title_missing": "已发布文章缺少 title 标题属性。",
     "date_invalid": "文章的 date 属性格式错误，应为有效的 YYYY-MM-DD 日期。",
-    "food_coordinates": "美食坐标 lng 和 lat 需要同时填写，并处于有效的经纬度范围内。",
     "network": "连接同步服务器失败，可能是网络、域名解析或连接超时。",
     "sync_auth": "同步数据库拒绝访问。请检查服务器读取凭据和数据库权限。",
     "timeout": "本步骤运行超时。请检查网络连接和服务器资源。",
     "unknown": "本步骤发生未分类错误，需要检查服务器受限诊断；通知不会转发原始异常内容。",
 }
-SECTIONS = {"posts": "博文", "food": "美食", "gallery": "相册"}
+SECTIONS = {"posts": "博文", "gallery": "相册"}
 VALUE_TYPES = {"empty": "空值", "string": "文本", "number": "数字",
                "boolean": "布尔值", "object": "对象"}
 

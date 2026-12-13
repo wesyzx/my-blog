@@ -142,7 +142,7 @@ def main():
         run([str(BIN / "bin/node"), str(BIN / "reader.cjs")], environment, 120)
         manifest = json.loads((ROOT / "export/current/manifest.json").read_text())
         fingerprint = manifest["fingerprint"]
-        state.update({"posts": manifest["posts"], "food": manifest.get("food", 0),
+        state.update({"posts": manifest["posts"],
                       "gallery": manifest.get("gallery", 0), "attachments": manifest["attachments"],
                       "remote_writes": manifest["counters"]["blocked"]})
         if fingerprint != state.get("candidate"):
@@ -172,7 +172,7 @@ def main():
         state.pop("error", None)
         write_state(state)
         print(json.dumps({key: state[key] for key in [
-            "phase", "posts", "food", "gallery", "attachments", "remote_writes",
+            "phase", "posts", "gallery", "attachments", "remote_writes",
             "git_status", "site", "r2_cleanup", "warnings",
         ]}))
         return 0

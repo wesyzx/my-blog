@@ -63,7 +63,6 @@ test('dynamic posts never reach the Git publisher while gallery changes still pu
   assert.notEqual(f.git(['rev-parse', 'origin/main']), baseline)
   assert.equal(f.git(['-c', 'core.quotepath=false', 'diff', '--name-only', baseline, 'origin/main']), 'content/obsidian/gallery/相册.md')
   assert.equal(readFileSync(path.join(f.repo, 'content/obsidian/posts/文章.md'), 'utf8'), legacy)
-  assert.equal(readFileSync(path.join(f.repo, 'content/obsidian/attachments/图片 1.jpg'), 'utf8'), 'approved image')
 })
 
 test('publisher carries gallery ownership through note deletion and refuses lost registry history', (t) => {
@@ -132,7 +131,7 @@ test('publisher rejects unrelated staged changes, wrong branches, and unrelated 
 test('an empty section retains its public copy while other sections continue updating', (t) => {
   const f = fixture(t)
   writeFileSync(path.join(f.source, 'attachments/gallery-only.jpg'), 'retained gallery image')
-  for (const section of ['food', 'gallery']) {
+  for (const section of ['gallery']) {
     mkdirSync(path.join(f.source, section))
     writeFileSync(path.join(f.source, section, '文章.md'),
       `---\npublished: true\ntitle: Collection\nslug: collection\ndate: 2026-10-19\nimages: [../attachments/${section === 'gallery' ? 'gallery-only.jpg' : '图片 1.jpg'}]\n---\n`)
@@ -140,8 +139,8 @@ test('an empty section retains its public copy while other sections continue upd
   }
   f.publish()
   const files = f.git(['ls-tree', '-r', '--name-only', '-z', 'HEAD', 'content/obsidian']).split('\0').filter(Boolean)
-  assert.equal(files.length, 5)
-  for (const section of ['posts', 'food', 'gallery']) {
+  assert.equal(files.length, 4)
+  for (const section of ['posts', 'gallery']) {
     assert.equal(readFileSync(path.join(f.repo, 'content/obsidian', section, '文章.md'), 'utf8').includes('PRIVATE'), false)
   }
   writeFileSync(path.join(f.source, 'posts/文章.md'),
@@ -151,11 +150,10 @@ test('an empty section retains its public copy while other sections continue upd
   f.publish()
   assert.match(readFileSync(path.join(f.repo, 'content/obsidian/posts/文章.md'), 'utf8'), /Updated post/)
   assert.ok(readFileSync(path.join(f.repo, 'content/obsidian/gallery/文章.md'), 'utf8').includes('Collection'))
-  assert.equal(readFileSync(path.join(f.repo, 'content/obsidian/attachments/图片 1.jpg'), 'utf8'), 'approved image')
   assert.equal(readFileSync(path.join(f.repo, 'content/obsidian/attachments/gallery-only.jpg'), 'utf8'), 'retained gallery image')
   const report = JSON.parse(readFileSync(path.join(f.repo, '.tmp/publication-result.json')))
   assert.deepEqual(report.held_sections, ['gallery'])
-  assert.deepEqual(report.effective_counts, { posts: 1, food: 1, gallery: 1 })
+  assert.deepEqual(report.effective_counts, { posts: 1, gallery: 1 })
   assert.equal(f.git(['status', '--porcelain']), '')
 })
 
@@ -163,7 +161,7 @@ test('an empty local gallery is removed when the repository uses R2 as its galle
   const f = fixture(t)
   mkdirSync(path.join(f.repo, 'content'), { recursive: true })
   writeFileSync(path.join(f.repo, 'content/source.json'), JSON.stringify({
-    posts: 'obsidian', food: 'obsidian', gallery: 'hybrid',
+    posts: 'obsidian', gallery: 'hybrid',
   }))
   f.git(['add', 'content/source.json'])
   f.git(['commit', '-m', 'configure gallery source'])
@@ -180,7 +178,7 @@ test('an empty local gallery is removed when the repository uses R2 as its galle
   assert.equal(f.git(['ls-tree', '-r', '--name-only', 'HEAD', 'content/obsidian/gallery']), '')
   const report = JSON.parse(readFileSync(path.join(f.repo, '.tmp/publication-result.json')))
   assert.deepEqual(report.held_sections, [])
-  assert.deepEqual(report.effective_counts, { posts: 1, food: 0, gallery: 0 })
+  assert.deepEqual(report.effective_counts, { posts: 1, gallery: 0 })
   assert.equal(f.git(['status', '--porcelain']), '')
 })
 

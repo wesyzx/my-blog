@@ -113,7 +113,7 @@ async function main() {
     const root = path.resolve(outputRoot)
     await fs.mkdir(root, { recursive: true, mode: 0o700 })
     staging = await fs.mkdtemp(path.join(root, '.snapshot-'))
-    const counts = { posts: 0, food: 0, gallery: 0 }
+    const counts = { posts: 0, gallery: 0 }
     for (const section of Object.keys(counts)) await fs.mkdir(path.join(staging, 'Blog', section), { recursive: true })
     const files = []
     const attachments = new Set()

@@ -13,7 +13,6 @@ const ALL_SITE_NAV_ITEMS: SiteNavItem[] = [
   { label: '博文', href: '/posts', icon: 'post' },
   { label: '说说', href: '/say', icon: 'message' },
   { label: '相册', href: '/gallery', icon: 'gallery' },
-  { label: '美食', href: '/food', icon: 'food' },
   { label: '运动', href: '/workouts', icon: 'activity' },
   { label: '书影音', href: '/shelf', icon: 'shelf' },
   { label: '留言', href: '/message', icon: 'message' },

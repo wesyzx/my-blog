@@ -9,9 +9,7 @@ import { getAllSiteUpdates, type SiteUpdate } from '@/lib/site-updates'
 
 export const dynamic = 'force-dynamic'
 
-const archiveDescription = isSectionVisible('/food')
-  ? '按年月收拢轨道之外留下的文章、相册与美食记录。'
-  : '按年月收拢轨道之外留下的文章与相册记录。'
+const archiveDescription = '按年月收拢轨道之外留下的文章与相册记录。'
 
 export const metadata = createPageMetadata({
   title: '归档',

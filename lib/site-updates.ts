@@ -1,13 +1,11 @@
 import 'server-only'
 import type { PostMeta } from '@/lib/posts'
-import { getAllFoodPosts } from '@/lib/food'
 import type { GalleryMeta } from '@/lib/gallery'
-import { isSectionVisible } from '@/lib/site-visibility'
 import { getSayData, sayExcerpt, sayHref, sayImageUrl } from '@/lib/say'
 
 export interface SiteUpdate {
   id: string
-  kind: 'post' | 'gallery' | 'food' | 'say'
+  kind: 'post' | 'gallery' | 'say'
   title: string
   detail?: string
   cover?: string
@@ -23,8 +21,6 @@ function dateValue(value: string) {
 }
 
 export function getAllSiteUpdates(posts: PostMeta[], gallery: GalleryMeta[], say?: Awaited<ReturnType<typeof getSayData>>): SiteUpdate[] {
-  const food = getAllFoodPosts()
-
   return [
     ...posts.map((post): SiteUpdate => ({
       id: `post-${post.slug}`,
@@ -43,15 +39,6 @@ export function getAllSiteUpdates(posts: PostMeta[], gallery: GalleryMeta[], say
       href: `/gallery/${encodeURIComponent(album.slug)}`,
       album,
     })),
-    ...(isSectionVisible('/food') ? food.map((place): SiteUpdate => ({
-      id: `food-${place.slug}`,
-      kind: 'food',
-      title: place.title,
-      detail: place.address || place.location,
-      cover: place.cover || undefined,
-      date: place.date,
-      href: `/food/${encodeURIComponent(place.slug)}`,
-    })) : []),
     ...(say?.entries.map((entry): SiteUpdate => {
       const excerpt = sayExcerpt(entry)
       const image = entry.parts.find((part) => 'image' in part)

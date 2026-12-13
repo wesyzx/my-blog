@@ -3,7 +3,40 @@ const CONTROL_PATH = 'Blog/gallery/相册同步记录.md'
 const CONTROL_TYPE = 'blog-gallery-control'
 const MANAGED_BY = 'blog-create-vault-gallery'
 const R2_CLEANUP_GRACE_DAYS = 15
+const SAY_ATTACHMENT_FOLDER = '附件/附件-Blog/say'
+const IMAGE_EXTENSION_BY_TYPE = new Map([
+  ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/gif', '.gif'],
+  ['image/webp', '.webp'], ['image/avif', '.avif'], ['image/heic', '.heic'],
+  ['image/heif', '.heif'],
+])
 const json = (value) => JSON.stringify(value)
+
+function isSayNotePath(path) {
+  return typeof path === 'string' && /^Blog\/say\/[^/]+\.md$/.test(path)
+}
+
+function safeAttachmentName(name, type) {
+  const fallback = `image${IMAGE_EXTENSION_BY_TYPE.get(type) || '.bin'}`
+  const cleaned = (typeof name === 'string' ? name.trim() : '')
+    .replace(/[\\/:*?"<>|#^[\]]/g, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/^\.+|\.+$/g, '')
+    .trim()
+  return cleaned || fallback
+}
+
+function attachmentPath(name) {
+  return `${SAY_ATTACHMENT_FOLDER}/${name}`
+}
+
+function imageFilesFromEvent(event) {
+  const source = event?.clipboardData || event?.dataTransfer
+  const files = Array.from(source?.files || [])
+  const images = files.filter((file) => typeof file?.type === 'string' && file.type.startsWith('image/'))
+  const hasOtherFile = files.some((file) => !images.includes(file))
+  const text = typeof source?.getData === 'function' ? String(source.getData('text/plain') || '').trim() : ''
+  return hasOtherFile || text ? [] : images
+}
 
 function mediaSummary(album) {
   const media = Array.isArray(album.images) ? album.images : []
@@ -47,4 +80,8 @@ function controlContent(ids) {
   ].join('\n')
 }
 
-module.exports = { CONTROL_PATH, CONTROL_TYPE, MANAGED_BY, R2_CLEANUP_GRACE_DAYS, mediaSummary, editableAlbumContent, controlContent }
+module.exports = {
+  CONTROL_PATH, CONTROL_TYPE, MANAGED_BY, R2_CLEANUP_GRACE_DAYS,
+  SAY_ATTACHMENT_FOLDER, attachmentPath, imageFilesFromEvent, isSayNotePath, safeAttachmentName,
+  mediaSummary, editableAlbumContent, controlContent,
+}

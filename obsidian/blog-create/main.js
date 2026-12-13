@@ -9,7 +9,11 @@ const {
   requestUrl,
   parseYaml,
 } = require('obsidian')
-const { CONTROL_PATH, CONTROL_TYPE, MANAGED_BY, R2_CLEANUP_GRACE_DAYS, mediaSummary, editableAlbumContent, controlContent } = require('./gallery-model')
+const {
+  CONTROL_PATH, CONTROL_TYPE, MANAGED_BY, R2_CLEANUP_GRACE_DAYS,
+  SAY_ATTACHMENT_FOLDER, attachmentPath, imageFilesFromEvent, isSayNotePath, safeAttachmentName,
+  mediaSummary, editableAlbumContent, controlContent,
+} = require('./gallery-model')
 const { r2Sources } = require('../../lib/r2-media.mjs')
 const sayTemplate = require('./templates/说说模板.md')
 
@@ -23,12 +27,6 @@ const CONTENT_TYPES = {
     folder: 'posts',
     template: '博客文章.md',
     icon: 'file-text',
-  },
-  food: {
-    label: '美食',
-    folder: 'food',
-    template: '美食模板.md',
-    icon: 'utensils',
   },
   gallery: {
     label: '相册',
@@ -608,12 +606,15 @@ module.exports = class BlogCreatePlugin extends Plugin {
   async onload() {
     const data = await this.loadData()
     this.sessionToken = typeof data?.galleryToken === 'string' ? data.galleryToken : ''
+    this.registerEvent(this.app.workspace.on('editor-paste', (event, editor, view) => {
+      this.handleSayImageEvent(event, editor, view)
+    }))
+    this.registerEvent(this.app.workspace.on('editor-drop', (event, editor, view) => {
+      this.handleSayImageEvent(event, editor, view)
+    }))
 
     this.addRibbonIcon('file-plus-2', '新建博文', () => {
       this.openCreate('posts')
-    })
-    this.addRibbonIcon('utensils', '新建美食', () => {
-      this.openCreate('food')
     })
     this.addRibbonIcon('image-plus', '新建相册', () => {
       this.openCreate('gallery')
@@ -655,6 +656,11 @@ module.exports = class BlogCreatePlugin extends Plugin {
         callback: () => this.openCreate(type),
       })
     }
+    this.addCommand({
+      id: 'insert-say-image',
+      name: '插入说说图片',
+      editorCallback: (editor, view) => this.openSayImagePicker(editor, view),
+    })
 
     if (this.sessionToken) {
       window.setTimeout(() => {
@@ -668,6 +674,104 @@ module.exports = class BlogCreatePlugin extends Plugin {
         console.warn('Blog Create: gallery import failed', error)
       })
     }, 60_000))
+  }
+
+  openSayImagePicker(editor, view) {
+    const notePath = view?.file?.path
+    if (!isSayNotePath(notePath)) {
+      new Notice('请在 Blog/say/ 说说笔记中使用此命令')
+      return
+    }
+    const before = editor.getValue()
+    const from = editor.getCursor('from')
+    const to = editor.getCursor('to')
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'image/*'
+    input.multiple = true
+    input.style.display = 'none'
+    const cleanup = () => input.remove()
+    input.addEventListener('change', () => {
+      const files = Array.from(input.files || [])
+      cleanup()
+      if (!files.length) return
+      this.sayImageQueue = (this.sayImageQueue || Promise.resolve())
+        .catch(() => {})
+        .then(() => this.archiveSayImages(editor, notePath, files, before, from, to))
+        .catch((error) => {
+          console.error('Blog Create: unable to archive selected say image', error)
+          new Notice(`图片归档失败：${error.message}`)
+        })
+    }, { once: true })
+    input.addEventListener('cancel', cleanup, { once: true })
+    document.body.appendChild(input)
+    input.click()
+  }
+
+  handleSayImageEvent(event, editor, view) {
+    const notePath = view?.file?.path
+    const files = imageFilesFromEvent(event)
+    if (!isSayNotePath(notePath) || !files.length) return
+
+    const before = editor.getValue()
+    const from = editor.getCursor('from')
+    const to = editor.getCursor('to')
+    event.preventDefault()
+    this.sayImageQueue = (this.sayImageQueue || Promise.resolve())
+      .catch(() => {})
+      .then(() => this.archiveSayImages(editor, notePath, files, before, from, to))
+      .catch((error) => {
+        console.error('Blog Create: unable to archive say image', error)
+        new Notice(`图片归档失败：${error.message}`)
+      })
+  }
+
+  sayEditorIsUnchanged(editor, notePath, before) {
+    const active = this.app.workspace.getActiveViewOfType(MarkdownView)
+    return active?.file?.path === notePath && active.editor === editor && editor.getValue() === before
+  }
+
+  async ensureSayAttachmentFolder() {
+    const parts = SAY_ATTACHMENT_FOLDER.split('/')
+    let current = ''
+    for (const part of parts) {
+      current = current ? `${current}/${part}` : part
+      if (!this.app.vault.getAbstractFileByPath(current)) await this.app.vault.createFolder(current)
+    }
+  }
+
+  async archiveSayImages(editor, notePath, files, before, from, to) {
+    if (!this.sayEditorIsUnchanged(editor, notePath, before)) {
+      throw new Error('当前说说已切页或发生变化，图片未归档；请重新粘贴')
+    }
+    await this.ensureSayAttachmentFolder()
+    const created = []
+    try {
+      const embeds = []
+      for (const file of files) {
+        const baseName = safeAttachmentName(file.name, file.type)
+        const stem = baseName.replace(/(\.[^.]+)?$/, '')
+        const extension = baseName.slice(stem.length) || ''
+        let name = baseName
+        let suffix = 2
+        while (this.app.vault.getAbstractFileByPath(attachmentPath(name))) {
+          name = `${stem} ${suffix++}${extension}`
+        }
+        const binary = await file.arrayBuffer()
+        const target = attachmentPath(name)
+        const createdFile = await this.app.vault.createBinary(target, binary)
+        created.push(createdFile)
+        embeds.push(`![[${target}]]`)
+      }
+      if (!this.sayEditorIsUnchanged(editor, notePath, before)) {
+        throw new Error('当前说说已切页或发生变化，图片未归档；请重新粘贴')
+      }
+      editor.replaceRange(embeds.join('\n'), from, to)
+      new Notice(`已归档 ${created.length} 张图片到 ${SAY_ATTACHMENT_FOLDER}`)
+    } catch (error) {
+      for (const file of created) await this.app.vault.delete(file).catch(() => {})
+      throw error
+    }
   }
 
   openCreate(type) {

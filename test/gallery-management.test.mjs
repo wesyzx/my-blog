@@ -87,8 +87,30 @@ async function fakePlugin() {
   const opened = []
   const notices = []
   const editorActions = []
+  const workspaceEvents = new Map()
+  const fileInputs = []
+  const document = {
+    createElement(type) {
+      assert.equal(type, 'input')
+      const listeners = new Map()
+      const input = {
+        files: [], style: {},
+        addEventListener(name, callback) { listeners.set(name, callback) },
+        remove() { input.removed = true },
+        click() { input.clicked = true },
+        dispatch(name) { listeners.get(name)?.() },
+      }
+      fileInputs.push(input)
+      return input
+    },
+    body: { appendChild(input) { input.appended = true } },
+  }
   class MarkdownView {
+    file = null
     editor = {
+      getValue: () => '',
+      getCursor: () => ({ line: 0, ch: 0 }),
+      replaceRange: () => {},
       lastLine: () => 6,
       setCursor: (line, column) => editorActions.push([line, column]),
       focus: () => editorActions.push(['focus', modals.at(-1).closed]),
@@ -119,7 +141,7 @@ async function fakePlugin() {
       return this
     }
   }
-  const context = { module: { exports: {} }, console, URL, crypto, Date: FixtureDate, setInterval: () => 0, window: { setTimeout() {}, setInterval: () => 0 }, require: (id) => {
+  const context = { module: { exports: {} }, console, URL, crypto, Date: FixtureDate, document, setInterval: () => 0, window: { setTimeout() {}, setInterval: () => 0 }, require: (id) => {
     if (id === 'obsidian') return { Modal: class {
       constructor(app) {
         this.app = app
@@ -134,6 +156,7 @@ async function fakePlugin() {
       addRibbonIcon(_icon, label, callback) { ribbons.set(label, callback) }
       addCommand(command) { commands.set(command.id, command) }
       registerInterval() {}
+      registerEvent() {}
     }, MarkdownView, Setting, Notice: class {
       constructor(message) { notices.push(message) }
     }, parseYaml: YAML.parse, normalizePath: (value) => value }
@@ -160,23 +183,39 @@ async function fakePlugin() {
     },
     process: async (file, update) => { file.source = update(file.source) },
   }
-  plugin.app = { vault, workspace: { getLeaf: () => ({
-    view: new MarkdownView(),
-    openFile: async (file, options) => opened.push({ path: file.path, options }),
-  }) } }
+  const activeView = new MarkdownView()
+  plugin.app = { vault, workspace: {
+    on: (name, callback) => { workspaceEvents.set(name, callback); return { name } },
+    getActiveViewOfType: () => activeView,
+    getLeaf: () => ({
+      view: activeView,
+      openFile: async (file, options) => opened.push({ path: file.path, options }),
+    }),
+  } }
   plugin.loadData = async () => settings
   plugin.saveData = async (value) => { settings = value }
-  return { plugin, files, modals, commands, ribbons, opened, notices, editorActions, settings: () => settings, remove: (file) => {
+  return { plugin, files, modals, commands, ribbons, opened, notices, editorActions, workspaceEvents, fileInputs, settings: () => settings, remove: (file) => {
     files.delete(file.path)
     files.get('Blog/gallery').children = files.get('Blog/gallery').children.filter((item) => item !== file)
   } }
 }
 
 test('the say command and ribbon open the title modal and create distinct dated drafts', async () => {
-  const { plugin, files, modals, commands, ribbons, opened, notices, editorActions } = await fakePlugin()
+  const { plugin, files, modals, commands, ribbons, opened, notices, editorActions, fileInputs } = await fakePlugin()
   await plugin.onload()
   const command = commands.get('new-say')
   assert.equal(command.name, '新建说说')
+  const insertImage = commands.get('insert-say-image')
+  assert.equal(insertImage.name, '插入说说图片')
+  const pickerView = { file: { path: 'Blog/say/2026-12-02 草稿.md' }, editor: {
+    getValue: () => '', getCursor: () => ({ line: 0, ch: 0 }),
+  } }
+  insertImage.editorCallback(pickerView.editor, pickerView)
+  assert.equal(fileInputs.at(-1).accept, 'image/*')
+  assert.equal(fileInputs.at(-1).multiple, true)
+  assert.equal(fileInputs.at(-1).clicked, true)
+  fileInputs.at(-1).dispatch('cancel')
+  assert.equal(fileInputs.at(-1).removed, true)
   commands.get('new-posts').callback()
   const postModal = modals.at(-1)
   await postModal.submit()

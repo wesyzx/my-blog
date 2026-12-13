@@ -23,14 +23,14 @@ async function main() {
     destinationRoot: PREVIEW_ATTACHMENT_ROOT,
     attachmentRoots: ['attachments'],
   })
-  const bundle = {
+  const bundle = Object.fromEntries(Object.entries({
     ...existing,
     ...content,
     updatedAt: new Date().toISOString(),
-  }
+  }).filter(([key]) => key !== 'food'))
   await fs.mkdir(path.dirname(OUTPUT_PATH), { recursive: true })
   await fs.writeFile(OUTPUT_PATH, serializeBundle(bundle))
-  console.log(`Obsidian preview: ${content.posts.length} posts, ${content.food.length} food, ${content.gallery.length} albums, ${attachments.length} attachments -> ${path.relative(process.cwd(), OUTPUT_PATH)}`)
+  console.log(`Obsidian preview: ${content.posts.length} posts, ${content.gallery.length} albums, ${attachments.length} attachments -> ${path.relative(process.cwd(), OUTPUT_PATH)}`)
 }
 
 main().catch((error) => {

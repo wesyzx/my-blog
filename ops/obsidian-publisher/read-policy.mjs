@@ -10,7 +10,7 @@ export function safeBlogPath(value) {
 }
 
 export function publishSection(value) {
-  return safeBlogPath(value)?.match(/^Blog\/(posts|food|gallery)\/[^/]+\.md$/)?.[1] || null
+  return safeBlogPath(value)?.match(/^Blog\/(posts|gallery)\/[^/]+\.md$/)?.[1] || null
 }
 
 export function readOnlyFetch(baseUrl, counters, transport = globalThis.fetch) {

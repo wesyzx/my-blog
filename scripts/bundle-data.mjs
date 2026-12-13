@@ -7,7 +7,6 @@ import { execFileSync } from 'node:child_process'
 import { obsidianRevision } from '../lib/obsidian-revision.mjs'
 import { albumRevision } from '../lib/publication-revision.mjs'
 import { GALLERY_CONTROL_FILE, mergeManagedGallery, readGalleryControl } from '../lib/gallery-control.mjs'
-import { gcj02ToWgs84 } from '../lib/geo.mjs'
 import { readImageSize } from '../lib/image-size.mjs'
 import { blogImageInfoUrl, isBlogImage } from '../lib/blog-images.mjs'
 import { loadObsidianContent, mirrorPublishedAttachments, parseBundle, serializeBundle } from '../lib/obsidian-content.mjs'
@@ -15,7 +14,6 @@ import { loadObsidianContent, mirrorPublishedAttachments, parseBundle, serialize
 dotenv.config({ path: '.env.local' })
 
 const POSTS_DS_ID = process.env.NOTION_DB_POSTS || '6bff5b12-623c-4404-9e80-66c4b77f82eb'
-const FOOD_DS_ID = process.env.NOTION_DB_FOOD || '3806b772-5d3c-8046-88b8-000b3b624968'
 const GALLERY_DS_ID = process.env.NOTION_DB_GALLERY || '64bd6b1e-26f0-4994-9c11-1232e3590807'
 let repositoryContentSources = {}
 try {
@@ -23,7 +21,7 @@ try {
 } catch (error) {
   if (error.code !== 'ENOENT') throw error
 }
-const CONTENT_SOURCES = Object.fromEntries(['posts', 'food', 'gallery'].map((section) => {
+const CONTENT_SOURCES = Object.fromEntries(['posts', 'gallery'].map((section) => {
   const override = section === 'posts' ? process.env.CONTENT_SOURCE : process.env[`${section.toUpperCase()}_CONTENT_SOURCE`]
   return [section, (override || repositoryContentSources[section] || 'notion').trim().toLowerCase()]
 }))
@@ -46,7 +44,6 @@ const richText = (property) => property?.rich_text?.[0]?.plain_text || ''
 const date = (property) => property?.date?.start || ''
 const checkbox = (property) => property?.checkbox === true
 const url = (property) => property?.url || ''
-const number = (property) => property?.number || 0
 const select = (property) => property?.select?.name || ''
 const multiSelect = (property) => property?.multi_select?.map((item) => item.name) || []
 
@@ -59,13 +56,13 @@ function loadExistingBundle() {
     const source = fs.readFileSync(OUTPUT_PATH, 'utf8')
     return parseBundle(source)
   } catch {
-    return { posts: [], food: [], gallery: [], about: '' }
+    return { posts: [], gallery: [], about: '' }
   }
 }
 
 /** 已提交的快照里是否有可用内容。有内容就允许在同步失败时继续用旧版本，避免整站构建失败。 */
 function hasUsableSnapshot(bundle) {
-  return ['posts', 'food', 'gallery'].some((key) => Array.isArray(bundle[key]) && bundle[key].length > 0)
+  return ['posts', 'gallery'].some((key) => Array.isArray(bundle[key]) && bundle[key].length > 0)
 }
 
 function reportNotionFailure(error, snapshotAvailable) {
@@ -275,20 +272,8 @@ async function fetchR2Gallery(existing, reservedSlugs = new Set()) {
   }
 }
 
-async function geocode(address) {
-  if (!address || !process.env.AMAP_KEY) return { lng: 0, lat: 0 }
-  const cleanAddress = address.replace(/\(.*?\)|（.*?）/g, '').trim()
-  const response = await fetch(`https://restapi.amap.com/v3/geocode/geo?address=${encodeURIComponent(cleanAddress)}&key=${process.env.AMAP_KEY}`)
-  if (!response.ok) return { lng: 0, lat: 0 }
-  const data = await response.json()
-  if (data.status !== '1' || !data.geocodes?.[0]?.location) return { lng: 0, lat: 0 }
-  const [gcjLng, gcjLat] = data.geocodes[0].location.split(',').map(Number)
-  const [lng, lat] = gcj02ToWgs84(gcjLng, gcjLat)
-  return { lng, lat }
-}
-
-async function fetchNotionContent(existing, previousCoords, previousImageSizes, {
-  includePosts = true, includeFood = true, includeGallery = true,
+async function fetchNotionContent(existing, previousImageSizes, {
+  includePosts = true, includeGallery = true,
 } = {}) {
   const posts = []
   if (includePosts) {
@@ -342,31 +327,6 @@ async function fetchNotionContent(existing, previousCoords, previousImageSizes, 
     }
   }
 
-  const foodPages = includeFood ? await queryAll(FOOD_DS_ID) : []
-  const foodSlugs = new Set()
-  const food = []
-  for (const page of foodPages) {
-    const props = page.properties
-    const published = property(props, PUBLISH_KEYS)
-    if (published && !checkbox(published)) continue
-    const foodTitle = title(property(props, ['Name', '名称', 'data ']))
-    if (!foodTitle) continue
-    const slug = uniqueSlug(richText(property(props, ['Slug', 'slug'])), foodTitle, page.id, foodSlugs)
-    const content = await markdown(page.id)
-    const location = richText(property(props, ['Location', 'location', '地点', '商户名称'])) || foodTitle
-    const address = richText(property(props, ['Address', 'address', '地址'])) || location
-    let lng = number(property(props, ['Lng', 'lng', '经度']))
-    let lat = number(property(props, ['Lat', 'lat', '纬度']))
-    if (!lng || !lat) ({ lng, lat } = previousCoords.get(slug) || await geocode(location || address))
-    const cover = url(property(props, ['Cover', 'cover', '封面', '封面图']))
-    const images = imageLinks(content)
-    if (!images.length && cover) images.push(cover)
-    const tagsProperty = property(props, ['Tags', 'tags', '标签'])
-    const tags = tagsProperty?.type === 'multi_select' ? multiSelect(tagsProperty) : richText(tagsProperty).split(/[\s,，;；]+/).filter(Boolean)
-    food.push({ slug, title: foodTitle, date: date(property(props, ['Date', 'date', '日期'])), location, address, lng, lat, cover, images, tags, excerpt: richText(property(props, ['Excerpt', 'excerpt', '摘要'])), published: true, content })
-  }
-  food.sort((a, b) => b.date.localeCompare(a.date))
-
   const galleryPages = includeGallery ? await queryAll(GALLERY_DS_ID) : []
   const gallerySlugs = new Set()
   const gallery = []
@@ -385,38 +345,35 @@ async function fetchNotionContent(existing, previousCoords, previousImageSizes, 
   }
   gallery.sort((a, b) => b.date.localeCompare(a.date))
 
-  return { posts, food, gallery }
+  return { posts, gallery }
 }
 
 async function buildBundle() {
   if (Object.values(CONTENT_SOURCES).some((source) => !['notion', 'obsidian', 'r2', 'hybrid'].includes(source))) {
     throw new Error('内容源只能是 notion、obsidian、r2 或 hybrid')
   }
-  if (CONTENT_SOURCES.posts === 'r2' || CONTENT_SOURCES.food === 'r2'
-    || CONTENT_SOURCES.posts === 'hybrid' || CONTENT_SOURCES.food === 'hybrid') {
+  if (CONTENT_SOURCES.posts === 'r2'
+    || CONTENT_SOURCES.posts === 'hybrid') {
     throw new Error('r2 与 hybrid 目前只支持相册板块')
   }
   console.log(`Bundling content: ${JSON.stringify(CONTENT_SOURCES)}...`)
   const existing = loadExistingBundle()
   const snapshotAvailable = hasUsableSnapshot(existing)
-  const previousCoords = new Map((existing.food || []).filter((item) => item.slug && item.lng && item.lat).map((item) => [item.slug, { lng: item.lng, lat: item.lat }]))
   // 上一版快照里各张图已量到的尺寸，抓取失败时用来兜底，避免退回错误的 1200x800
   const previousImageSizes = new Map(
     (existing.gallery || []).flatMap((album) => (album.images || []).filter((image) => image.src && image.width && image.height).map((image) => [image.src, { width: image.width, height: image.height }])),
   )
 
-  const selected = { posts: [], food: [], gallery: [] }
+  const selected = { posts: [], gallery: [] }
   let galleryControl = null
-  const buildSections = (process.env.POSTS_API_URL === '' ? Object.keys(selected) : ['food', 'gallery'])
-    .filter((section) => process.env.BLOG_WORKERS_BUILD !== '1' || section !== 'food')
+  const buildSections = (process.env.POSTS_API_URL === '' ? Object.keys(selected) : ['gallery'])
   const notionSections = buildSections.filter((section) => CONTENT_SOURCES[section] === 'notion')
   if (notionSections.length) {
     let remote
     try {
       if (!process.env.NOTION_TOKEN) throw new Error('NOTION_TOKEN is missing')
-      remote = await fetchNotionContent(existing, previousCoords, previousImageSizes, {
+      remote = await fetchNotionContent(existing, previousImageSizes, {
         includePosts: notionSections.includes('posts'),
-        includeFood: notionSections.includes('food'),
         includeGallery: notionSections.includes('gallery'),
       })
     } catch (error) {
@@ -458,11 +415,6 @@ async function buildBundle() {
         }
       })))
     }
-    for (const item of selected.food) {
-      if (CONTENT_SOURCES.food === 'obsidian' && !item.lng && !item.lat) {
-        Object.assign(item, previousCoords.get(item.slug) || await geocode(item.location || item.address))
-      }
-    }
     const localPosts = obsidianSections.flatMap((section) => local[section])
     const attachments = await mirrorPublishedAttachments({
       blogRoot: blogDirectory,
@@ -488,14 +440,14 @@ async function buildBundle() {
       ? mergeManagedGallery(selected.gallery, remoteGallery, galleryControl)
       : remoteGallery
   }
-  const { posts, food, gallery } = selected
+  const { posts, gallery } = selected
 
   // 关于页只认本地 content/about.md，避免 Notion 页面权限变化影响构建。
   const about = fs.readFileSync(path.join(process.cwd(), 'content/about.md'), 'utf8')
   const galleryLive = CONTENT_SOURCES.gallery === 'r2' || (CONTENT_SOURCES.gallery === 'hybrid' && galleryControl)
     ? { managedIds: galleryControl?.albumIds || [] }
     : null
-  const bundle = { posts, food, gallery, galleryLive, about, updatedAt: new Date().toISOString() }
+  const bundle = { posts, gallery, galleryLive, about, updatedAt: new Date().toISOString() }
   const output = serializeBundle(bundle)
   const tempPath = `${OUTPUT_PATH}.tmp`
   fs.writeFileSync(tempPath, output)
@@ -513,7 +465,7 @@ async function buildBundle() {
     })),
   }))
   fs.renameSync(`${statusPath}.tmp`, statusPath)
-  console.log(`Bundled ${posts.length} posts, ${food.length} food entries and ${gallery.length} albums.`)
+  console.log(`Bundled ${posts.length} posts and ${gallery.length} albums.`)
 }
 
 buildBundle().catch((error) => { console.error(`Content bundling failed: ${error.message}`); process.exit(1) })

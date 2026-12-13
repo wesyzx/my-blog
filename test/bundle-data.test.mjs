@@ -15,7 +15,6 @@ test('the content builder preserves snapshots on source failure and reads the lo
   mkdirSync(path.join(cwd, 'content'))
   const existing = {
     posts: [{ slug: 'saved-post' }],
-    food: [],
     gallery: [],
     about: 'Old about',
   }
@@ -30,13 +29,13 @@ test('the content builder preserves snapshots on source failure and reads the lo
   })
   const output = readFileSync(path.join(cwd, 'lib/data-bundle.ts'), 'utf8')
   const bundle = JSON.parse(output.split('export const bundleData = ')[1].trim().replace(/;$/, ''))
-  for (const key of ['posts', 'food', 'gallery']) assert.deepEqual(bundle[key], existing[key])
+  for (const key of ['posts', 'gallery']) assert.deepEqual(bundle[key], existing[key])
   assert.equal('says' in bundle, false)
   assert.equal(bundle.about, 'Local about\n')
   assert.ok(Number.isFinite(Date.parse(bundle.updatedAt)))
 })
 
-test('the content builder falls back to the food and gallery snapshot when Notion is unavailable in Obsidian mode', (t) => {
+test('the content builder falls back to the gallery snapshot when Notion is unavailable in Obsidian mode', (t) => {
   const cwd = mkdtempSync(path.join(tmpdir(), 'blog-bundle-obsidian-test-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   mkdirSync(path.join(cwd, 'lib'))
@@ -45,7 +44,6 @@ test('the content builder falls back to the food and gallery snapshot when Notio
   mkdirSync(path.join(cwd, 'obsidian', 'attachments'), { recursive: true })
   const existing = {
     posts: [{ slug: 'notion-post' }],
-    food: [{ slug: 'saved-food' }],
     gallery: [{ slug: 'saved-gallery' }],
     about: 'Old about',
   }
@@ -81,7 +79,6 @@ test('the content builder falls back to the food and gallery snapshot when Notio
   assert.equal(bundle.posts.length, 1)
   assert.equal(bundle.posts[0].slug, 'first')
   assert.equal(bundle.posts[0].content, 'Hello')
-  assert.deepEqual(bundle.food, existing.food)
   assert.deepEqual(bundle.gallery, existing.gallery)
 })
 
@@ -93,7 +90,7 @@ test('the Obsidian source refuses to erase existing posts unless explicitly allo
   mkdirSync(path.join(cwd, 'obsidian', 'posts'), { recursive: true })
   writeFileSync(
     path.join(cwd, 'lib/data-bundle.ts'),
-    `export const bundleData = ${JSON.stringify({ posts: [{ slug: 'saved' }], food: [], gallery: [], about: '' })};`,
+    `export const bundleData = ${JSON.stringify({ posts: [{ slug: 'saved' }], gallery: [], about: '' })};`,
   )
   writeFileSync(path.join(cwd, 'content/about.md'), 'About\n')
   assert.throws(() => execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/bundle-data.mjs', import.meta.url))], {
@@ -110,38 +107,6 @@ test('the Obsidian source refuses to erase existing posts unless explicitly allo
   }), /没有已发布文章/)
 })
 
-test('all three Obsidian sources build without contacting Notion and preserve collection fields', (t) => {
-  const cwd = mkdtempSync(path.join(tmpdir(), 'blog-bundle-all-obsidian-'))
-  t.after(() => rmSync(cwd, { recursive: true, force: true }))
-  mkdirSync(path.join(cwd, 'lib'))
-  mkdirSync(path.join(cwd, 'content/obsidian/attachments'), { recursive: true })
-  writeFileSync(path.join(cwd, 'content/about.md'), 'About\n')
-  writeFileSync(path.join(cwd, 'content/source.json'), JSON.stringify({
-    posts: 'obsidian', food: 'obsidian', gallery: 'obsidian',
-  }))
-  const snapshot = { posts: [], food: [], gallery: [], about: '' }
-  writeFileSync(path.join(cwd, 'lib/data-bundle.ts'), `export const bundleData = ${JSON.stringify(snapshot)};`)
-  for (const section of ['posts', 'food', 'gallery']) {
-    mkdirSync(path.join(cwd, 'content/obsidian', section))
-    writeFileSync(path.join(cwd, 'content/obsidian', section, 'one.md'),
-      `---\npublished: true\nslug: ${section}\ntitle: Example\ndate: 2026-10-19\nlng: 121.5\nlat: 29.8\nimages: [https://example.com/photo.jpg]\n---\nBody\n`)
-  }
-  const output = execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/bundle-data.mjs', import.meta.url))], {
-    cwd,
-    env: { ...process.env, POSTS_API_URL: '', NOTION_TOKEN: 'deliberately-invalid', CONTENT_STRICT: '1', CONTENT_SOURCE: '' },
-    stdio: 'pipe', timeout: 10_000, encoding: 'utf8',
-  })
-  assert.equal(output.includes('Notion 同步失败'), false)
-  const source = readFileSync(path.join(cwd, 'lib/data-bundle.ts'), 'utf8')
-  const bundle = JSON.parse(source.split('export const bundleData = ')[1].trim().replace(/;$/, ''))
-  assert.deepEqual(['posts', 'food', 'gallery'].map((section) => bundle[section].length), [1, 1, 1])
-  assert.equal(bundle.food[0].lng, 121.5)
-  assert.equal(bundle.food[0].lat, 29.8)
-  assert.equal(bundle.food[0].images[0], 'https://example.com/photo.jpg')
-  assert.deepEqual(bundle.gallery[0].images[0], { src: 'https://example.com/photo.jpg', width: 1200, height: 800 })
-  assert.equal(bundle.gallery[0].cover, 'https://example.com/photo.jpg')
-})
-
 test('Obsidian R2 albums use source metadata and survive a metadata endpoint rollout', (t) => {
   const cwd = mkdtempSync(path.join(tmpdir(), 'blog-bundle-r2-metadata-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
@@ -149,13 +114,13 @@ test('Obsidian R2 albums use source metadata and survive a metadata endpoint rol
   mkdirSync(path.join(cwd, 'content/obsidian/gallery'), { recursive: true })
   mkdirSync(path.join(cwd, 'content/obsidian/posts'), { recursive: true })
   writeFileSync(path.join(cwd, 'content/about.md'), 'About\n')
-  writeFileSync(path.join(cwd, 'content/source.json'), JSON.stringify({ posts: 'obsidian', food: 'obsidian', gallery: 'obsidian' }))
+  writeFileSync(path.join(cwd, 'content/source.json'), JSON.stringify({ posts: 'obsidian', gallery: 'obsidian' }))
   const src = 'https://img.215320.xyz/webp/blog/obsidian/2026/10/photo.webp'
   writeFileSync(path.join(cwd, 'content/obsidian/gallery/one.md'),
     `---\npublished: true\nslug: album\ntitle: Album\ndate: 2026-10-23\nimages: [${src}]\n---\nBody\n`)
   for (const mode of ['info', 'legacy', 'offline']) {
     const gallery = mode === 'offline' ? [{ slug: 'album', images: [{ src, width: 777, height: 999 }] }] : []
-    writeFileSync(path.join(cwd, 'lib/data-bundle.ts'), `export const bundleData = ${JSON.stringify({ posts: [], food: [], gallery, about: '' })};`)
+    writeFileSync(path.join(cwd, 'lib/data-bundle.ts'), `export const bundleData = ${JSON.stringify({ posts: [], gallery, about: '' })};`)
     const probe = path.join(cwd, 'fetch-probe.mjs')
     writeFileSync(probe, `
       import assert from 'node:assert/strict'
@@ -192,14 +157,13 @@ test('Obsidian R2 albums use source metadata and survive a metadata endpoint rol
 function prepareGalleryBundle(cwd, gallerySource) {
   mkdirSync(path.join(cwd, 'lib'))
   mkdirSync(path.join(cwd, 'content/obsidian/posts'), { recursive: true })
-  mkdirSync(path.join(cwd, 'content/obsidian/food'), { recursive: true })
   mkdirSync(path.join(cwd, 'content/obsidian/gallery'), { recursive: true })
   writeFileSync(path.join(cwd, 'content/about.md'), 'About\n')
   writeFileSync(path.join(cwd, 'content/source.json'), JSON.stringify({
-    posts: 'obsidian', food: 'obsidian', gallery: gallerySource,
+    posts: 'obsidian', gallery: gallerySource,
   }))
   writeFileSync(path.join(cwd, 'lib/data-bundle.ts'),
-    `export const bundleData = ${JSON.stringify({ posts: [], food: [], gallery: [], about: '' })};`)
+    `export const bundleData = ${JSON.stringify({ posts: [], gallery: [], about: '' })};`)
 }
 
 function runGalleryBundle(cwd, fetchBody, extraEnv = {}) {
@@ -277,10 +241,10 @@ test('the gallery source builds R2-only and hybrid albums with valid metadata', 
   assert.equal(bundle.gallery[2].source, undefined)
 
   writeFileSync(path.join(cwd, 'content/source.json'), JSON.stringify({
-    posts: 'obsidian', food: 'obsidian', gallery: 'r2',
+    posts: 'obsidian', gallery: 'r2',
   }))
   writeFileSync(path.join(cwd, 'lib/data-bundle.ts'),
-    `export const bundleData = ${JSON.stringify({ posts: [], food: [], gallery: [], about: '' })};`)
+    `export const bundleData = ${JSON.stringify({ posts: [], gallery: [], about: '' })};`)
   const r2Only = runGalleryBundle(cwd, `return Response.json({ albums: [
     {
       id: 'only', slug: 'only', title: 'Only R2', date: '2026-10-31',
@@ -315,7 +279,6 @@ test('a hybrid gallery can remove its local albums while R2 remains the publishe
   writeFileSync(path.join(cwd, 'lib/data-bundle.ts'),
     `export const bundleData = ${JSON.stringify({
       posts: [],
-      food: [],
       gallery: [{ slug: 'legacy-local', title: 'Legacy local', source: undefined }],
       about: '',
     })};`)
@@ -372,7 +335,6 @@ test('invalid gallery manifests stop publication; explicitly allowed previews ma
   prepareGalleryBundle(cwd, 'r2')
   const previous = {
     posts: [],
-    food: [],
     gallery: [
       { slug: 'saved-r2', title: 'Saved', date: '2026-10-20', source: 'r2', images: [] },
       { slug: 'saved-obsidian', title: 'Obsidian', date: '2026-10-19', images: [] },

@@ -187,32 +187,15 @@ button { font: inherit; }
 [data-lightbox-trigger][aria-busy="true"] { cursor: progress; }
 /* 评论容器自己不再画线：边界由「评论」标题的下划线（或留言板页头线）承担 */
 .artalk-container { margin-top: 0; padding-top: 0; border-top: 0; }
-.food-cover { position: relative; overflow: hidden; background: var(--color-bg-surface); }
-.food-cover img { object-fit: cover; }
 .cover-badge { position: absolute; bottom: 8px; right: 8px; padding: 2px 7px; color: rgba(255, 255, 255, .94); backdrop-filter: blur(4px); font-size: 10.5px; letter-spacing: .06em; }
 .image-placeholder { width: 100%; height: 100%; display: grid; place-items: center; color: var(--color-text-hint); }
 .image-placeholder svg { width: 26px; height: 26px; }
 .gallery-back { margin-top: var(--space-5); }
 
-.food-section + .food-section { margin-top: var(--space-6); }
 /* 小节标题线属于「标题」这一级，和 .page-header 用同一支笔 */
 .section-header-row { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--gray-a4); }
 .section-header-row .section-title { margin: 0; }
 .section-note { flex-shrink: 0; color: var(--color-text-muted); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
-.food-map { width: 100%; height: 440px; background: var(--color-bg-surface); }
-.food-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.food-cover { aspect-ratio: 4 / 3; }
-.food-card-date { display: block; margin-top: 12px; color: var(--color-text-muted); font-size: 12px; font-weight: 600; line-height: 1.5; letter-spacing: .04em; text-transform: uppercase; }
-.food-card h3 { margin: 4px 0 3px; color: var(--color-text-primary); transition: color .15s ease; }
-.food-card:hover h3 { color: var(--color-accent); }
-.food-card > p { margin: 0; display: flex; align-items: center; gap: 5px; color: var(--color-text-hint); font-size: 12px; }
-.food-card > p svg { width: 13px; height: 13px; }
-.food-meta-location { display: inline-flex; align-items: baseline; gap: 5px; color: var(--color-text-muted); font-size: 13px; line-height: 1.6; }
-.food-meta-location svg { width: 14px; height: 14px; flex-shrink: 0; align-self: center; }
-.food-popup-content { min-width: 180px; padding: 2px; font-family: var(--font-sans); }
-.food-popup-content h4 { margin: 0 0 4px; color: var(--color-text-primary); font-size: 15px; font-weight: 600; }
-.food-popup-content p { margin: 2px 0; color: var(--color-text-secondary); font-size: 12px; }
-.food-popup-content a { display: inline-block; margin-top: 6px; color: var(--color-accent); font-size: 12px; font-weight: 500; }
 .map-key-notice { display: flex; flex-direction: column; justify-content: center; gap: 6px; height: 100%; padding: 24px; color: var(--color-text-secondary); background: var(--color-bg-surface); font-size: 13px; line-height: 1.7; }
 .map-key-notice p { margin: 0; }
 .map-key-notice strong { color: var(--color-text-primary); font-size: 15px; }
@@ -225,7 +208,7 @@ button { font: inherit; }
 /* 评论区：用 56px 留白起头，唯一的边界是「评论」标题下面那条线（线跟着标题走，不再夹标题） */
 .comments-section { margin: var(--space-section) 0 0; padding-top: 0; border-top: 0; }
 .comments-section > .section-title { margin: 0 0 20px; padding-bottom: 10px; border-bottom: 1px solid var(--gray-a4); }
-/* 美食详情的「更多图片」和「评论」用同一套小节头：标题 + 一条下划线，不再靠上边框分隔 */
+/* 详情页的「更多图片」和「评论」用同一套小节头：标题 + 一条下划线，不再靠上边框分隔 */
 .detail-gallery { margin-top: var(--space-section); padding-top: 0; border-top: 0; }
 .detail-gallery > .section-title { margin: 0 0 20px; padding-bottom: 10px; border-bottom: 1px solid var(--gray-a4); }
 .detail-gallery > div { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
@@ -443,9 +426,6 @@ button { font: inherit; }
 
   .page-header { margin-bottom: 24px; padding-bottom: 16px; }
   .prose p, .prose li { font-size: 16px; }
-  .food-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .food-map { height: 360px; }
-
   .site-footer-inner { padding: 28px 20px 26px; }
 }
 
@@ -455,8 +435,6 @@ button { font: inherit; }
 }
 
 @media (max-width: 480px) {
-  .food-grid { grid-template-columns: 1fr; }
-  .food-map { height: 300px; }
   .site-header-inner { padding: 0 16px; }
   .site-footer-inner { padding: 26px 16px 24px; }
   .footer-tech-list { gap: 14px; }
@@ -494,25 +472,15 @@ button { font: inherit; }
 
 /* 标题一律无衬线（侧栏诗句除外） */
 .section-title,
-.food-card h3,
-.food-popup-content h4,
 .post-nav-title,
 .about-author-info h2,
 .map-key-notice strong { font-family: var(--font-sans); letter-spacing: -.005em; }
 
 /* 图片一律去边框、圆角 3px，不再压饱和度 */
-.food-cover,
 .article-cover,
 .flat-panel,
 .workout-map { border: 0; border-radius: 3px; }
 .cover-badge { background: rgba(0, 0, 0, .6); border-radius: 3px; font-family: var(--font-mono); }
-
-/* 美食 */
-.food-grid { gap: 30px 20px; }
-.food-card h3 { font-size: 16px; font-weight: 600; }
-.food-card > p svg,
-.food-meta-location svg { color: var(--color-text-muted); }
-.food-map { border: 0; border-radius: 3px; }
 
 /* 上/下一篇 —— 对齐 ueno 的 .navigation（18px / 700） */
 /* 翻页块只留上面一条线：下面紧接评论区，再画一条就成「双线夹留白」 */

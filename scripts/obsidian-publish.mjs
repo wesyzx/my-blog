@@ -119,7 +119,7 @@ async function stagePublish(source) {
   if (previousControl?.albumIds.some((id) => !control?.albumIds.includes(id))) {
     throw new Error('相册同步记录缺失或丢失已接管相册，请恢复记录后再发布')
   }
-  const sections = dynamicPosts ? ['food', 'gallery'] : ['posts', 'food', 'gallery']
+  const sections = dynamicPosts ? ['gallery'] : ['posts', 'gallery']
   const content = await loadObsidianContent({
     blogRoot: source,
     sections,
@@ -176,8 +176,8 @@ async function stagePublish(source) {
     } finally {
       await fs.rm(savedStaging, { recursive: true, force: true })
     }
-    for (const section of ['posts', 'food', 'gallery']) await fs.mkdir(path.join(staging, section), { recursive: true })
-    // Keep historical asset URLs beside the frozen Git posts; live food and
+    for (const section of ['posts', 'gallery']) await fs.mkdir(path.join(staging, section), { recursive: true })
+    // Keep historical asset URLs beside the frozen Git posts; live gallery
     // gallery references take precedence when they share an attachment path.
     const legacyAttachments = dynamicPosts ? await copyPublishedAttachments({
       blogRoot: DESTINATION_ROOT, posts: content.posts, destinationRoot: staging, skipExisting: true,

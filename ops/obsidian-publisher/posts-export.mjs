@@ -102,7 +102,7 @@ export async function exportPosts({ database, enumerate, checkRevision, read, st
       if (filePath.startsWith('Blog/attachments/')) {
         if (attachments.has(filePath)) throw new Error('Duplicate attachment path')
         attachments.set(filePath, entry)
-      } else if (!anchor && /^Blog\/(?:food|gallery|say)\/[^/]+\.md$/.test(filePath)) anchor = entry
+      } else if (!anchor && /^Blog\/(?:gallery|say)\/[^/]+\.md$/.test(filePath)) anchor = entry
     }
   }
 

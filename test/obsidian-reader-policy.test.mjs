@@ -46,7 +46,8 @@ test('collects Unicode, spaced and encoded attachment paths from published conte
 })
 
 test('only three direct publication directories are eligible and image-list attachments are collected', () => {
-  for (const section of ['posts', 'food', 'gallery']) assert.equal(publishSection(`Blog/${section}/same.md`), section)
+  for (const section of ['posts', 'gallery']) assert.equal(publishSection(`Blog/${section}/same.md`), section)
+  assert.equal(publishSection('Blog/food/legacy.md'), null)
   for (const file of ['Blog/templates/food.md', 'Blog/private.md', 'Blog/gallery/nested/private.md', 'Private/food/a.md']) {
     assert.equal(publishSection(file), null)
   }

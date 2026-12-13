@@ -11,7 +11,6 @@ import type { SiteUpdate } from '@/lib/site-updates'
 const LABELS: Record<SiteUpdate['kind'], string> = {
   post: '博文',
   gallery: '相册',
-  food: '美食',
   say: '说说',
 }
 
@@ -88,7 +87,7 @@ function StreamItem({ update, headingLevel, sizes, isHome }: {
       </Heading>
       {update.detail && <p className="item-subtitle">{update.detail}</p>}
       {update.cover && (
-        <ContentImage src={update.cover} alt={update.title} fit={update.kind === 'food' ? 'cover' : 'contain'} sizes={sizes} />
+        <ContentImage src={update.cover} alt={update.title} fit="contain" sizes={sizes} />
       )}
     </article>
   )

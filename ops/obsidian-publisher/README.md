@@ -7,11 +7,10 @@ See the [say setup and verification guide](../../docs/say.md).
 For request-time posts, see the [posts cutover guide](../../docs/posts.md).
 After cutover, `obsidian-blog-posts.timer` handles posts independently.
 `OBSIDIAN_POSTS_DYNAMIC=1` keeps the legacy posts mirror fixed while the Git
-publisher continues publishing food and gallery.
+publisher continues publishing gallery.
 
 The existing LiveSync database remains the source. The exporter uses the existing
-encryption key, so the server can decrypt the Vault. Only `Blog/posts/*.md`,
-`Blog/food/*.md`, and `Blog/gallery/*.md` with boolean `published: true` and their
+encryption key, so the server can decrypt the Vault. Only `Blog/posts/*.md` and `Blog/gallery/*.md` with boolean `published: true` and their
 referenced files in `Blog/attachments/` are
 exported. A transport guard blocks database writes and cross-origin redirects.
 No mirror writes back to CouchDB.
@@ -87,10 +86,9 @@ and HTTP failures are logged without changing the already successful snapshot.
 
 The publisher notices article changes, commits and pushes them to `main`.
 EdgeOne must use this repository's `main` branch and must not force
-`CONTENT_SOURCE=notion`, `FOOD_CONTENT_SOURCE=notion`, or
-`GALLERY_CONTENT_SOURCE=notion`. Its build and deployment are separate from Git
-delivery. The checked-in configuration selects Obsidian for posts and food, and
-hybrid Obsidian/R2 for gallery. Keep the server as the only automatic Obsidian Git
+`CONTENT_SOURCE=notion` or `GALLERY_CONTENT_SOURCE=notion`. Its build and deployment are separate from Git
+delivery. The checked-in configuration selects Obsidian for posts and hybrid
+Obsidian/R2 for gallery. Keep the server as the only automatic Obsidian Git
 writer; the iPhone uploader writes album records to R2, not this checkout.
 
 ### R2 cleanup configuration

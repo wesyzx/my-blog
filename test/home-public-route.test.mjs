@@ -32,7 +32,7 @@ test('home-public is a 60 second static route and vinext excludes only that rout
   assert.match(page, /BLOG_WORKERS_BUILD/) 
   assert.match(page, /<HomePage\s+fresh\s*\/>/) 
   assert.match(vinextSource, /join\('app', 'home-public'\)/)
-  assert.match(vinextSource, /join\('app', 'food'\)/)
+  assert.doesNotMatch(vinextSource, /join\('app', 'food'\)/)
 })
 
 test('fresh ISR reads bypass only KV and preserve safe empty/error rendering', () => {

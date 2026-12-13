@@ -69,12 +69,18 @@ export default async function onRequest(context) {
   const name = ALIASES[requested] || requested
   const route = ROUTES[name]
   if (!Object.hasOwn(ROUTES, name) || !route || !['GET', 'POST'].includes(context.request.method)) return json({ error: 'not_found' }, 404)
+  if (context.request.method === 'POST') {
+    // A missing secret disables refresh without revealing whether KV is bound.
+    const configured = context.env?.[REFRESH_SECRET]
+    if (typeof configured !== 'string' || !configured) return json({ error: 'not_found' }, 404)
+    const supplied = context.request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+    if (!supplied || supplied !== configured) return json({ error: 'unauthorized' }, 401)
+  }
+
   const kv = binding(context)
   if (!kv) return json({ error: 'kv_unavailable' }, 503, { 'X-Edge-KV': 'disabled' })
 
   if (context.request.method === 'POST') {
-    const supplied = context.request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
-    if (!supplied || supplied !== context.env?.[REFRESH_SECRET]) return json({ error: 'unauthorized' }, 401)
     const generation = nextGeneration(route.key)
     inFlight.delete(route.key)
     try {

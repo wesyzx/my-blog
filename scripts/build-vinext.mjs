@@ -38,7 +38,9 @@ const workerPackage = {
 }
 
 mkdirSync(stage, { recursive: true })
-const excluded = new Set([join('app', 'food'), join('content', 'obsidian', 'food')])
+// vinext is the Workers build: keep the dynamic root and its KV fallback, but
+// do not copy the Node-only ISR destination into the staged worker app.
+const excluded = new Set([join('app', 'home-public'), join('app', 'food'), join('content', 'obsidian', 'food')])
 for (const name of ['app', 'components', 'content', 'lib', 'public', 'scripts', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json']) {
   const destination = join(stage, name)
   rmSync(destination, { recursive: true, force: true })

@@ -28,7 +28,14 @@ test('EdgeOne KV proxy is independent and bounded', () => {
   assert.match(source, /byteLength/)
   assert.match(source, /kv\.get\(route\.key\)/)
   assert.match(source, /kv\.put\([^,]+, stored\)/)
+  assert.match(source, /not_found.*404/s)
 })
+
+test('camel-case workout route proxy names are accepted', () => {
+  const edgeKVSource = fs.readFileSync(new URL('../lib/edgeone-kv.ts', import.meta.url), 'utf8')
+  assert.match(edgeKVSource, /\[A-Za-z0-9-\]\+/)
+})
+
 test('other hosts retain KV reads without early refresh', async () => {
   const waits = []
   const response = await onRequest(context({ kv: makeKV(record({ ok: true }, 290000)), host: 'guanyan.me', waitUntil: t => waits.push(t) }))

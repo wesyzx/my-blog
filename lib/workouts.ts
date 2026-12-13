@@ -75,9 +75,9 @@ function snapshotReader<T>(getUrl: () => URL | null, normalize: (payload: unknow
   // Next's fetch cache would cache the raw 200 before schema validation.
   let cached: { url: string; expires: number; result: Promise<SnapshotResult<T>> } | undefined
 
-  return async (): Promise<SnapshotResult<T>> => {
+  return async (fresh = false): Promise<SnapshotResult<T>> => {
     const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
-    const proxy = await fetchEdgeKVProxy(kvKey === EDGE_KV_KEYS.workoutRoutes ? 'workoutRoutes' : 'workouts', signal)
+    const proxy = fresh ? null : await fetchEdgeKVProxy(kvKey === EDGE_KV_KEYS.workoutRoutes ? 'workoutRoutes' : 'workouts', signal)
     if (proxy) {
       try {
         const data = normalize(await proxy.json())
@@ -86,7 +86,7 @@ function snapshotReader<T>(getUrl: () => URL | null, normalize: (payload: unknow
     }
     const url = getUrl()
     if (!url) return { ok: false, status: 503, error: 'snapshot_not_configured' }
-    if (cached?.url === url.href && Date.now() < cached.expires) return cached.result
+    if (!fresh && cached?.url === url.href && Date.now() < cached.expires) return cached.result
 
     const result = (async (): Promise<SnapshotResult<T>> => {
       try {

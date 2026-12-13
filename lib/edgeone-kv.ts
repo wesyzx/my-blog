@@ -11,7 +11,7 @@ export const EDGE_KV_KEYS = {
 
 export function getEdgeKVProxyUrl(resource: string): URL | null {
   const base = process.env[EDGE_KV_PROXY_ENV]?.trim()
-  if (!base || !/^[a-z0-9-]+$/.test(resource)) return null
+  if (!base || !/^[A-Za-z0-9-]+$/.test(resource)) return null
   try {
     const url = new URL(base)
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) return null

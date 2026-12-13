@@ -14,7 +14,31 @@ Keys are fixed and centrally defined; compatibility aliases shelf and
 workouts-routes map to media and workoutRoutes. Refresh fetches and validates
 JSON from the fixed upstream, enforces the 1 MiB limit, then writes KV. The
 repository does not wire an external publisher secret into CI; configure that
-secret and call the protected refresh endpoint from the release environment.
+secret and call the protected refresh endpoint from the release environment. If the
+secret is absent, POST refresh is closed with a route-like 404 and never reveals
+whether KV is bound.
+
+The Next app also exposes `POST /api/revalidate` for the international ISR entry. It
+accepts the same runtime-only Bearer secret and a fixed resource list (all five
+resources by default). It refreshes every selected KV snapshot first, then calls
+`revalidatePath('/home-public')`; a failed refresh never invalidates the page. If
+`EDGE_KV_PROXY_URL` is intentionally absent, it performs a bounded health/read check
+against the fixed publication endpoints and lets SSR read them directly before
+invalidating. This fallback adds no publisher URL configuration and does not affect
+the mainland site or any other page.
+
+Publication and withdrawal flows should call `/api/revalidate` only after the real
+publisher has committed its new snapshot. The response is `no-store` and contains
+resource names and status only; credentials are never returned or logged.
+
+The isolated `/home-public` route passes an explicit `fresh` read mode to its
+shared homepage data readers. In that mode they skip KV and use their fixed
+publication origins with `cache: 'no-store'`, regardless of whether the refresh
+secret exists. Ordinary pages and dynamic fallbacks do not pass this mode and keep
+their KV acceleration. A failed upstream read retains the existing safe behavior:
+invalid/missing posts or say data render their empty state, workout failures render
+no activities, and a shelf failure keeps the bundled shelf; a valid empty snapshot
+is accepted as empty and is not replaced by an older KV record.
 
 Blob thumbnails remain on `app/thumbs/[...key]/route.ts` and are not routed through KV:
 PUT, GET, DELETE, metadata and source fallback semantics are unchanged. KV is only for

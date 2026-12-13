@@ -52,12 +52,12 @@ export interface GalleryItem extends GalleryMeta {
 
 const galleryConfig = (bundleData as { galleryLive?: { managedIds: string[] } | null }).galleryLive
 const liveGalleryEnabled = Boolean(galleryConfig && process.env.GALLERY_LIVE_READ !== '0')
-let fresh: { items: GalleryItem[]; expires: number } | undefined
+let galleryFresh: { items: GalleryItem[]; expires: number } | undefined
 
-export const getAllGalleryItems = cache(async (): Promise<GalleryItem[]> => {
+export const getAllGalleryItems = cache(async (fresh = false): Promise<GalleryItem[]> => {
   const bundled = bundleData.gallery as GalleryItem[]
   if (!liveGalleryEnabled || !galleryConfig) return bundled
-  if (fresh && Date.now() < fresh.expires) return fresh.items
+  if (!fresh && galleryFresh && Date.now() < galleryFresh.expires) return galleryFresh.items
 
   // A failed fetch must never show previously withdrawn Worker albums.
   const local = bundled.filter((album) => album.source !== 'r2')
@@ -79,7 +79,7 @@ export const getAllGalleryItems = cache(async (): Promise<GalleryItem[]> => {
       const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
       return await liveGallery(local, galleryConfig.managedIds, manifest) as GalleryItem[]
     }))
-    fresh = { items, expires: Date.now() + GALLERY_FRESH_MS }
+    galleryFresh = { items, expires: Date.now() + GALLERY_FRESH_MS }
     return items
   } catch {
     return local

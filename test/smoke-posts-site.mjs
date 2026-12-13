@@ -87,41 +87,15 @@ test('all six post surfaces and attachments update without rebuilding the Next s
   }
   await commit(first)
   const detail = `/posts/${encodeURIComponent(article.slug)}`
-  let releaseSnapshot
-  snapshotGate = new Promise((resolve) => { releaseSnapshot = resolve })
-  const controller = new AbortController()
-  try {
-    const home = await fetch(site, {
-      headers: { 'User-Agent': 'Mozilla/5.0 Chrome/140.0 Safari/537.36' },
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(2_500)]),
-    })
-    assert.equal(home.status, 200)
-    const reader = home.body.getReader()
-    const decoder = new TextDecoder()
-    let shell = ''
-    while (!shell.includes('正在加载最近动态…')) {
-      const { value, done } = await reader.read()
-      assert.equal(done, false, 'home closed before sending its loading state')
-      shell += decoder.decode(value, { stream: true })
-    }
-    assert.doesNotMatch(shell, /RECENT NOTES|最近更新/)
-    assert.ok(!shell.includes(detail))
-    releaseSnapshot()
-    let html = shell
-    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-      html += decoder.decode(chunk.value, { stream: true })
-    }
-    const heatmapHeading = html.match(/<h1 id="archive-activity-title"[^>]*>年度轨迹<\/h1>/)
-    assert.ok(heatmapHeading, 'the annual activity is the home heading')
-    const streamStart = html.indexOf('<div class="home-stream home-stream--recent">')
-    assert.ok(streamStart > heatmapHeading.index, 'the annual activity precedes the content stream')
-    assert.ok(html.slice(streamStart).includes(`href="${detail}"`), 'the published article arrives in the home stream')
-    assert.doesNotMatch(html, /RECENT NOTES|最近更新|走向轨道之外。/)
-  } finally {
-    snapshotGate = undefined
-    releaseSnapshot()
-    controller.abort()
-  }
+  // The homepage now renders its live sections together instead of exposing the
+  // retired recent-updates Suspense shell. /posts below still verifies the
+  // current streamed list contract.
+  const home = await read('/')
+  assert.equal(home.status, 200)
+  assert.ok(home.body.includes(detail), 'the published article appears on the homepage')
+  const heatmapHeading = home.body.match(/<h1 id="archive-activity-title"[^>]*>年度轨迹<\/h1>/)
+  assert.ok(heatmapHeading, 'the annual activity is the home heading')
+  assert.doesNotMatch(home.body, /RECENT NOTES|最近更新|走向轨道之外。/)
   let releaseList
   snapshotGate = new Promise((resolve) => { releaseList = resolve })
   const filtered = await assertStreamedList({

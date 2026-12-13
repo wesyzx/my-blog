@@ -73,11 +73,11 @@ export function getShelfOrigin() {
  * 优先读 Worker 上的实时快照；本地开发、构建期没有配置、或 Worker 不可用时，
  * 回落到仓库内最后一次同步的 content/shelf.json，页面不会因为上游波动变空。
  */
-export const getShelfData = cache(async (): Promise<ShelfData> => {
+export const getShelfData = cache(async (fresh = false): Promise<ShelfData> => {
   const origin = getShelfOrigin()
   if (!origin) return bundled
   try {
-    const proxy = await fetchEdgeKVProxy('media')
+    const proxy = fresh ? null : await fetchEdgeKVProxy('media')
     if (proxy) {
       try {
         const snapshot = parseShelfSnapshot(await proxy.json())

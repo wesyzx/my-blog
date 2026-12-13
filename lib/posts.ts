@@ -43,7 +43,7 @@ export function getPostsOrigin() {
   }
 }
 
-export const getAllPosts = cache(async (): Promise<Post[] | null> => {
+export const getAllPosts = cache(async (fresh = false): Promise<Post[] | null> => {
   // Local development and explicit overrides can use the bundled content.
   // Keep withdrawn content out when the production Worker is unavailable.
   // cover 只认作者自己写的封面；没写就在文章页老实不显示，不把正文里的图再放大一遍。
@@ -60,7 +60,7 @@ export const getAllPosts = cache(async (): Promise<Post[] | null> => {
   const origin = getPostsOrigin()
   if (!origin) return null
   try {
-    const proxy = await fetchEdgeKVProxy('posts')
+    const proxy = fresh ? null : await fetchEdgeKVProxy('posts')
     if (proxy) {
       try {
         const snapshot = parsePostsSnapshot(await proxy.json())

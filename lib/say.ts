@@ -19,8 +19,8 @@ export function getSayOrigin() {
   }
 }
 
-export const getSayData = cache(async () => {
-  const proxy = await fetchEdgeKVProxy('say')
+export const getSayData = cache(async (fresh = false) => {
+  const proxy = fresh ? null : await fetchEdgeKVProxy('say')
   if (proxy) {
     try {
       const snapshot = parseSaySnapshot(await proxy.json())

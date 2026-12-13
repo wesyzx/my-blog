@@ -33,7 +33,7 @@ posts and say ECS publishers, so it covers edits and withdrawals; the shelf sync
 calls it after its conditional snapshot PUT succeeds. The call is best-effort: a
 missing runtime secret skips it, while HTTP, redirect, and timeout failures are
 visible without rolling back the already successful snapshot publication. The
-endpoint is fixed to `https://www.guanyan.me/api/revalidate`; no public client
+endpoint is fixed to `https://blog.guanyan.me/api/revalidate`; no public client
 receives the runtime secret. No Git push hook is involved.
 
 The isolated `/home-public` route passes an explicit `fresh` read mode to its

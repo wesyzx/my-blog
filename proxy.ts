@@ -37,7 +37,7 @@ export function proxy(request: NextRequest) {
   const acceptsHtml = headers.get('accept')?.split(',').some((value) => value.trim().startsWith('text/html'))
   const cacheEnabled = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' && process.env.BLOG_WORKERS_BUILD !== '1'
 
-  if (!cacheEnabled || headers.get('host') !== 'www.guanyan.me' || request.method !== 'GET' ||
+  if (!cacheEnabled || headers.get('host') !== 'blog.guanyan.me' || request.method !== 'GET' ||
     nextUrl.search || !acceptsHtml || BYPASS_HEADERS.some((key) => headers.has(key))) {
     return NextResponse.next()
   }

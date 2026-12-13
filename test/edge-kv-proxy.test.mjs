@@ -13,7 +13,7 @@ function makeKV(record) {
     async put(key, value) { this.puts.push({ key, value }); this.record = value },
   }
 }
-function context({ name = 'workouts', method = 'GET', kv, waitUntil, host = 'www.guanyan.me', env = {} } = {}) {
+function context({ name = 'workouts', method = 'GET', kv, waitUntil, host = 'blog.guanyan.me', env = {} } = {}) {
   return {
     request: new Request(`https://${host}/edge/${name}`, { method, headers: method === 'POST' ? { authorization: 'Bearer secret' } : {} }),
     env: { MY_BLOG_KV: kv, EDGE_KV_REFRESH_SECRET: 'secret', ...env },

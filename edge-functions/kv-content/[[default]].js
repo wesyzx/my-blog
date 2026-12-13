@@ -64,7 +64,7 @@ async function refreshOnMiss(kv, route) {
 
 export default async function onRequest(context) {
   const url = new URL(context.request.url)
-  const international = url.hostname === 'www.guanyan.me'
+  const international = url.hostname === 'blog.guanyan.me'
   const requested = url.pathname.split('/').filter(Boolean).at(-1)
   const name = ALIASES[requested] || requested
   const route = ROUTES[name]

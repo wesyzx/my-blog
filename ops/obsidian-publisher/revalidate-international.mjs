@@ -1,4 +1,4 @@
-const REVALIDATE_URL = 'https://www.guanyan.me/api/revalidate'
+const REVALIDATE_URL = 'https://blog.guanyan.me/api/revalidate'
 const TIMEOUT_MS = 5_000
 
 export async function notifyInternational(resources, {

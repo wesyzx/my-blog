@@ -8,7 +8,7 @@ const configSource = read('next.config.ts')
 const vinextSource = read('scripts/build-vinext.mjs')
 
 test('proxy isolates international anonymous HTML and preserves dynamic bypasses', () => {
-  assert.match(proxySource, /headers\.get\('host'\) !== 'www\.guanyan\.me'/)
+  assert.match(proxySource, /headers\.get\('host'\) !== 'blog\.guanyan\.me'/)
   assert.match(proxySource, /target\.pathname = '\/home-public'/)
   for (const header of ['cookie', 'authorization', 'rsc', 'next-router-prefetch', 'next-action']) {
     assert.match(proxySource, new RegExp(`['"]${header}['"]`))

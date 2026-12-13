@@ -24,7 +24,7 @@ export async function fetchEdgeKVProxy(resource: string, signal?: AbortSignal): 
   if (!url) return null
   // Bound only the proxy attempt. The workouts reader reuses its original
   // signal for the origin, so a slow KV must not exhaust that entire budget.
-  const international = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' && url.hostname === 'www.guanyan.me'
+  const international = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' && url.hostname === 'blog.guanyan.me'
   const budget = international ? AbortSignal.timeout(450) : undefined
   const attempt = budget && signal ? AbortSignal.any([budget, signal]) : budget ?? signal ?? AbortSignal.timeout(1500)
   const started = performance.now()

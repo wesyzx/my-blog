@@ -40,7 +40,7 @@ test('successful revalidation uses fixed HTTPS, no-redirect endpoint', async () 
     },
   })
   assert.equal(result.ok, true)
-  assert.equal(calls[0].url, 'https://www.guanyan.me/api/revalidate')
+  assert.equal(calls[0].url, 'https://blog.guanyan.me/api/revalidate')
   assert.equal(calls[0].init.method, 'POST')
   assert.equal(calls[0].init.redirect, 'error')
   assert.equal(Object.entries(calls[0].init.headers).find(([key]) => key === 'Authorization')?.[1], `Bearer ${testSecret}`)

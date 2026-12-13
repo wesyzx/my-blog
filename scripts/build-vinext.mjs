@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const stage = join(root, '.tmp', 'vinext-build')
 const deploy = process.argv.includes('--deploy')
-const env = { ...process.env, BLOG_WORKERS_BUILD: '1', EDGEONE_INTERNATIONAL_HOME_CACHE: '1' }
+const env = { ...process.env, BLOG_WORKERS_BUILD: '1' }
 const nextPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const workerPackage = {
   ...nextPackage,
@@ -38,10 +38,10 @@ const workerPackage = {
 }
 
 mkdirSync(stage, { recursive: true })
-// The production Worker owns the international host, so it must include the
-// proxy and its isolated ISR destination. Food remains Node-only.
-const excluded = new Set([join('app', 'food'), join('content', 'obsidian', 'food')])
-for (const name of ['app', 'components', 'content', 'lib', 'public', 'scripts', 'proxy.ts', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json']) {
+// vinext is the Workers build: keep the dynamic root and its KV fallback, but
+// do not copy the Node-only ISR destination into the staged worker app.
+const excluded = new Set([join('app', 'home-public'), join('app', 'food'), join('content', 'obsidian', 'food')])
+for (const name of ['app', 'components', 'content', 'lib', 'public', 'scripts', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json']) {
   const destination = join(stage, name)
   rmSync(destination, { recursive: true, force: true })
   cpSync(join(root, name), destination, {

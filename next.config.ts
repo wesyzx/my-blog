@@ -2,7 +2,7 @@ import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   async headers() {
-    const cacheHome = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1'
+    const cacheHome = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' && process.env.BLOG_WORKERS_BUILD !== '1'
     return [...(cacheHome ? [{
       // The proxy rewrites anonymous / requests to this private destination.
       // Do not attach this policy to /: dynamic fallback responses must not

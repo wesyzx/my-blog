@@ -1,3 +1,4 @@
+import { headers } from 'next/headers'
 import { getGalleryBySlug } from '@/lib/gallery'
 import { notFound, permanentRedirect } from 'next/navigation'
 import GalleryDetail from '@/components/GalleryDetail'
@@ -12,7 +13,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const item = await getGalleryBySlug(slug)
+  const item = await getGalleryBySlug(slug, (await headers()).get('host') === 'guanyan.me')
   if (!item) return {}
   return createPageMetadata({
     title: `${item.title} - 相册`,
@@ -30,7 +31,7 @@ export default async function GalleryDetailPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const album = await getGalleryBySlug(slug)
+  const album = await getGalleryBySlug(slug, (await headers()).get('host') === 'guanyan.me')
   if (!album) notFound()
   if (decodeURIComponent(slug) !== album.slug) permanentRedirect(`/gallery/${encodeURIComponent(album.slug)}`)
 

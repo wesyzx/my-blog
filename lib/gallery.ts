@@ -52,17 +52,21 @@ export interface GalleryItem extends GalleryMeta {
 
 const galleryConfig = (bundleData as { galleryLive?: { managedIds: string[] } | null }).galleryLive
 const liveGalleryEnabled = Boolean(galleryConfig && process.env.GALLERY_LIVE_READ !== '0')
-let galleryFresh: { items: GalleryItem[]; expires: number } | undefined
 
 export interface GalleryReadResult {
   items: GalleryItem[]
   ok: boolean
 }
 
-export const getAllGalleryItemsWithStatus = cache(async (fresh = false): Promise<GalleryReadResult> => {
-  const bundled = bundleData.gallery as GalleryItem[]
-  if (!liveGalleryEnabled || !galleryConfig) return { items: bundled, ok: true }
-  if (!fresh && galleryFresh && Date.now() < galleryFresh.expires) return { items: galleryFresh.items, ok: true }
+type GalleryCache = {
+  current?: { result: GalleryReadResult; expires: number }
+  pending?: Promise<GalleryReadResult>
+}
+
+const defaultGalleryCache: GalleryCache = {}
+const apexGalleryCache: GalleryCache = {}
+
+async function loadGalleryManifest(bundled: GalleryItem[], managedIds: string[]): Promise<GalleryReadResult> {
 
   // A failed fetch must never show previously withdrawn Worker albums.
   const local = bundled.filter((album) => album.source !== 'r2')
@@ -82,22 +86,45 @@ export const getAllGalleryItemsWithStatus = cache(async (fresh = false): Promise
       const bytes = await readLimited(response, GALLERY_MAX_BYTES)
       if (!bytes) throw new Error('Gallery manifest body is unavailable')
       const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-      return await liveGallery(local, galleryConfig.managedIds, manifest) as GalleryItem[]
+      return await liveGallery(local, managedIds, manifest) as GalleryItem[]
     }))
-    galleryFresh = { items, expires: Date.now() + GALLERY_FRESH_MS }
     return { items, ok: true }
   } catch {
     return { items: local, ok: false }
   } finally {
     otherRequests.abort()
   }
+}
+
+export const getAllGalleryItemsWithStatus = cache(async (fresh = false, apexCache = false): Promise<GalleryReadResult> => {
+  const bundled = bundleData.gallery as GalleryItem[]
+  if (!liveGalleryEnabled || !galleryConfig) return { items: bundled, ok: true }
+
+  const scope = apexCache ? apexGalleryCache : defaultGalleryCache
+  if (!fresh && scope.current && Date.now() < scope.current.expires) return scope.current.result
+  if (!fresh && scope.pending) return scope.pending
+
+  const pending = loadGalleryManifest(bundled, galleryConfig.managedIds)
+  if (apexCache) {
+    scope.current = undefined
+    scope.pending = pending
+  }
+  try {
+    const result = await pending
+    if (result.ok && (!apexCache || scope.pending === pending)) {
+      scope.current = { result, expires: Date.now() + GALLERY_FRESH_MS }
+    }
+    return result
+  } finally {
+    if (scope.pending === pending) scope.pending = undefined
+  }
 })
 
-export const getAllGalleryItems = cache(async (fresh = false): Promise<GalleryItem[]> => {
-  return (await getAllGalleryItemsWithStatus(fresh)).items
+export const getAllGalleryItems = cache(async (fresh = false, apexCache = false): Promise<GalleryItem[]> => {
+  return (await getAllGalleryItemsWithStatus(fresh, apexCache)).items
 })
 
-export async function getGalleryBySlug(slug: string): Promise<GalleryItem | null> {
+export async function getGalleryBySlug(slug: string, apexCache = false): Promise<GalleryItem | null> {
   const decodedSlug = decodeRouteSlug(slug)
-  return (await getAllGalleryItems()).find(i => i.slug === decodedSlug || i.aliases?.includes(decodedSlug)) || null
+  return (await getAllGalleryItems(false, apexCache)).find(i => i.slug === decodedSlug || i.aliases?.includes(decodedSlug)) || null
 }

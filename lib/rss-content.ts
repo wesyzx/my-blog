@@ -1,6 +1,14 @@
 /** 摘要长度上限（按字符计） */
 const SUMMARY_LIMIT = 180
 
+export const UNCACHED_XML = 'no-store, max-age=0'
+
+export function publicXmlCacheControl(request: Request) {
+  return request.headers.get('host') === 'guanyan.me'
+    ? 'public, max-age=0, s-maxage=60, must-revalidate'
+    : UNCACHED_XML
+}
+
 export function cdata(value: string) {
   return value.replace(/]]>/g, ']]]]><![CDATA[>')
 }

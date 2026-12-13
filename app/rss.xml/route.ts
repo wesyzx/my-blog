@@ -6,17 +6,16 @@
  */
 import { getAllPosts } from '@/lib/posts'
 import { SITE_NAME, SITE_URL } from '@/lib/metadata'
-import { cdata, xml, summarize } from '@/lib/rss-content'
+import { cdata, xml, summarize, publicXmlCacheControl, UNCACHED_XML } from '@/lib/rss-content'
 import { postMarkdownHtml } from '@/lib/post-markdown.mjs'
 
 const SITE_DESCRIPTION = '回忆已成，故事待叙，后会有期'
-const cacheControl = 'no-store, max-age=0'
 export const dynamic = 'force-dynamic'
 
-export async function GET() {
+export async function GET(request: Request) {
   const posts = await getAllPosts()
   if (!posts) return new Response('Post publication is unavailable', {
-    status: 503, headers: { 'Cache-Control': cacheControl },
+    status: 503, headers: { 'Cache-Control': UNCACHED_XML },
   })
 
   const items = posts.map((post) => {
@@ -56,7 +55,7 @@ export async function GET() {
   return new Response(rss, {
     headers: {
       'Content-Type': 'application/rss+xml; charset=utf-8',
-      'Cache-Control': cacheControl,
+      'Cache-Control': publicXmlCacheControl(request),
     },
   })
 }

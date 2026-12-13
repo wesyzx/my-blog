@@ -1,17 +1,19 @@
 import type { MetadataRoute } from 'next'
 import { SITE_URL } from '@/lib/metadata'
 import { getAllPosts } from '@/lib/posts'
-import { getAllGalleryItems } from '@/lib/gallery'
+import { getAllGalleryItemsWithStatus } from '@/lib/gallery'
 import { isSectionVisible } from '@/lib/site-visibility'
-import { xml } from '@/lib/rss-content'
+import { publicXmlCacheControl, UNCACHED_XML, xml } from '@/lib/rss-content'
 
 export const dynamic = 'force-dynamic'
-const cacheControl = 'no-store, max-age=0'
 
-export async function GET() {
-  const [posts, albums] = await Promise.all([getAllPosts(), getAllGalleryItems()])
+export async function GET(request: Request) {
+  const [posts, { items: albums, ok: albumsAvailable }] = await Promise.all([
+    getAllPosts(),
+    getAllGalleryItemsWithStatus(false, request.headers.get('host') === 'guanyan.me'),
+  ])
   if (!posts) return new Response('Post publication is unavailable', {
-    status: 503, headers: { 'Cache-Control': cacheControl },
+    status: 503, headers: { 'Cache-Control': UNCACHED_XML },
   })
 
   // 说说和相册列表改为静态骨架 + 浏览器读数据，文字版保留可被不执行 JS 的爬虫读取的正文索引。
@@ -30,6 +32,6 @@ export async function GET() {
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`
   return new Response(body, { headers: {
     'Content-Type': 'application/xml; charset=utf-8',
-    'Cache-Control': cacheControl,
+    'Cache-Control': albumsAvailable ? publicXmlCacheControl(request) : UNCACHED_XML,
   } })
 }

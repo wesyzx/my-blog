@@ -42,14 +42,16 @@ function Section({ id, title, href, children }: { id: string; title: string; hre
 }
 
 function homeReader<T>(load: (fresh?: boolean) => Promise<T>, valid: (data: T) => boolean) {
-  let current: { value: T; expires: number } | undefined
-  return async (fresh = false) => {
-    if (fresh || process.env.EDGEONE_INTERNATIONAL_HOME_CACHE !== '1') return load(fresh)
+  const cached: Partial<Record<'apex' | 'default', { value: T; expires: number }>> = {}
+  return async (fresh = false, apexCache = false) => {
+    if (fresh || (!apexCache && process.env.EDGEONE_INTERNATIONAL_HOME_CACHE !== '1')) return load(fresh)
+    const scope = apexCache ? 'apex' : 'default'
     const start = Date.now()
+    const current = cached[scope]
     if (current && start < current.expires) return current.value
     const value = await load(false)
     const expires = start + 15_000
-    if (valid(value) && (!current || expires > current.expires)) current = { value, expires }
+    if (valid(value) && expires > (cached[scope]?.expires ?? 0)) cached[scope] = { value, expires }
     return value
   }
 }
@@ -59,8 +61,16 @@ const homeSay = homeReader(getSayData, data => data !== null)
 const homeShelf = homeReader(getShelfData, isLiveShelf)
 const homeWorkouts = homeReader(getWorkoutsData, result => result.ok)
 
-async function HomeContent({ fresh = false }: { fresh?: boolean }) {
-  const [posts, say, galleryResult, shelf, workouts] = await Promise.all([homePosts(fresh), homeSay(fresh), getAllGalleryItemsWithStatus(fresh), homeShelf(fresh), homeWorkouts(fresh)])
+type HomePageOptions = { fresh?: boolean; apexCache?: boolean }
+
+async function HomeContent({ fresh = false, apexCache = false }: HomePageOptions) {
+  const [posts, say, galleryResult, shelf, workouts] = await Promise.all([
+    homePosts(fresh, apexCache),
+    homeSay(fresh, apexCache),
+    getAllGalleryItemsWithStatus(fresh, apexCache),
+    homeShelf(fresh, apexCache),
+    homeWorkouts(fresh, apexCache),
+  ])
   const albums = galleryResult.items
   const postsOk = posts !== null || getPostsOrigin() === null
   const sayOk = say !== null || (process.env.NODE_ENV !== 'production' && getSayOrigin() === null)
@@ -100,6 +110,6 @@ async function HomeContent({ fresh = false }: { fresh?: boolean }) {
   </>
 }
 
-export default async function HomePage({ fresh = false }: { fresh?: boolean } = {}) {
-  return <div className="home-shell animate-fade-up"><HomeContent fresh={fresh} /></div>
+export default async function HomePage(options: HomePageOptions = {}) {
+  return <div className="home-shell animate-fade-up"><HomeContent {...options} /></div>
 }

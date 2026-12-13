@@ -38,9 +38,10 @@ test('home-public is a 60 second static route and vinext excludes only that rout
 test('fresh ISR reads bypass only KV and preserve safe empty/error rendering', () => {
   const home = read('components/HomePage.tsx')
   const root = read('app/page.tsx')
-  assert.doesNotMatch(root, /Home\s*\(\{\s*fresh/)
-  assert.match(home, /fresh \|\| process\.env\.EDGEONE_INTERNATIONAL_HOME_CACHE !== '1'/)
-  assert.match(home, /homePosts\(fresh\).*homeSay\(fresh\).*getAllGalleryItemsWithStatus\(fresh\).*homeShelf\(fresh\).*homeWorkouts\(fresh\)/s)
+  assert.match(root, /headers\(\)\)\.get\('host'\) !== 'guanyan\.me'\) return <HomePage \/>/)
+  assert.match(root, /<HomePage apexCache fresh=\{home_retry === '1'\} \/>/)
+  assert.match(home, /fresh \|\| \(!apexCache && process\.env\.EDGEONE_INTERNATIONAL_HOME_CACHE !== '1'\)/)
+  assert.match(home, /homePosts\(fresh, apexCache\).*homeSay\(fresh, apexCache\).*getAllGalleryItemsWithStatus\(fresh, apexCache\).*homeShelf\(fresh, apexCache\).*homeWorkouts\(fresh, apexCache\)/s)
   assert.match(home, /postsOk/)
   assert.match(home, /galleryResult\.ok/)
   assert.match(home, /shelfOk/)

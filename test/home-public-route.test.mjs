@@ -8,7 +8,7 @@ const configSource = read('next.config.ts')
 const vinextSource = read('scripts/build-vinext.mjs')
 
 test('proxy isolates international anonymous HTML and preserves dynamic bypasses', () => {
-  assert.match(proxySource, /headers\.get\('host'\) !== 'www\.guanyan\.me'/)
+  assert.match(proxySource, /host !== 'www\.guanyan\.me'/)
   assert.match(proxySource, /target\.pathname = '\/home-public'/)
   for (const header of ['cookie', 'authorization', 'rsc', 'next-router-prefetch', 'next-action']) {
     assert.match(proxySource, new RegExp(`['"]${header}['"]`))
@@ -19,7 +19,7 @@ test('proxy isolates international anonymous HTML and preserves dynamic bypasses
 })
 
 test('matcher and cache headers are destination-scoped', () => {
-  assert.match(proxySource, /source:\s*['"]\/['"]/) 
+  assert.match(proxySource, /matcher:\s*\[['"]\/['"],\s*['"]\/home-public['"]\]/)
   assert.doesNotMatch(configSource, /source:\s*['"]\/['"][\s\S]*Cache-Control/)
   assert.match(configSource, /source:\s*['"]\/home-public['"]/) 
   assert.match(configSource, /s-maxage=15/) 
@@ -29,10 +29,11 @@ test('home-public is a 60 second static route and vinext excludes only that rout
   const page = read('app/home-public/page.tsx')
   assert.match(page, /dynamic\s*=\s*['"]force-static['"]/) 
   assert.match(page, /revalidate\s*=\s*60/) 
-  assert.match(page, /BLOG_WORKERS_BUILD/) 
+  assert.doesNotMatch(page, /BLOG_WORKERS_BUILD/)
   assert.match(page, /<HomePage\s+fresh\s*\/>/) 
-  assert.match(vinextSource, /join\('app', 'home-public'\)/)
+  assert.match(vinextSource, /'proxy\.ts'/)
   assert.match(vinextSource, /join\('app', 'food'\)/)
+  assert.doesNotMatch(vinextSource, /join\('app', 'home-public'\)/)
 })
 
 test('fresh ISR reads bypass only KV and preserve safe empty/error rendering', () => {

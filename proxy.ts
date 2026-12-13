@@ -14,30 +14,22 @@ const BYPASS_HEADERS = [
 
 // Keep the matcher scoped to the real homepage. The host and request checks
 // below are still required because the same build serves Preview and mainland.
-export const config = {
-  matcher: [{
-    source: '/',
-    missing: [
-      { type: 'header' as const, key: 'cookie' },
-      { type: 'header' as const, key: 'authorization' },
-      { type: 'header' as const, key: 'rsc' },
-      { type: 'header' as const, key: 'next-router-prefetch' },
-      { type: 'header' as const, key: 'next-router-state-tree' },
-      { type: 'header' as const, key: 'next-router-segment-prefetch' },
-      { type: 'header' as const, key: 'purpose' },
-      { type: 'header' as const, key: 'sec-purpose' },
-      { type: 'header' as const, key: 'next-action' },
-      { type: 'query' as const, key: '_rsc' },
-    ],
-  }],
-}
+export const config = { matcher: ['/', '/home-public'] }
 
 export function proxy(request: NextRequest) {
   const { headers, nextUrl } = request
+  const host = headers.get('host')
   const acceptsHtml = headers.get('accept')?.split(',').some((value) => value.trim().startsWith('text/html'))
-  const cacheEnabled = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' && process.env.BLOG_WORKERS_BUILD !== '1'
+  const cacheEnabled = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1'
 
-  if (!cacheEnabled || headers.get('host') !== 'www.guanyan.me' || request.method !== 'GET' ||
+  // Never expose the internal destination on mainland, Preview, or direct
+  // requests to another host. Rewriting back to / keeps the normal dynamic page.
+  if (nextUrl.pathname === '/home-public' && host !== 'www.guanyan.me') {
+    const target = nextUrl.clone()
+    target.pathname = '/'
+    return NextResponse.rewrite(target)
+  }
+  if (!cacheEnabled || host !== 'www.guanyan.me' || nextUrl.pathname !== '/' || request.method !== 'GET' ||
     nextUrl.search || !acceptsHtml || BYPASS_HEADERS.some((key) => headers.has(key))) {
     return NextResponse.next()
   }

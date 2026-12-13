@@ -11,7 +11,7 @@ export const metadata = {
 }
 
 export default function PublicHome() {
-  if (process.env.EDGEONE_INTERNATIONAL_HOME_CACHE !== '1' || process.env.BLOG_WORKERS_BUILD === '1') {
+  if (process.env.EDGEONE_INTERNATIONAL_HOME_CACHE !== '1') {
     notFound()
   }
   return <HomePage fresh />

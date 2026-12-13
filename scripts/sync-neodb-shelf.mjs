@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { notifyInternational } from '../ops/obsidian-publisher/revalidate-international.mjs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -423,6 +424,7 @@ export async function publishShelf(payload, config = options) {
   }
   if (!response.ok) throw new Error(`书架快照发布失败 HTTP ${response.status}`)
   console.log(`书架快照已发布：${items.length} 条，修订 ${revision.slice(0, 12)} -> ${endpoint}`)
+  await notifyInternational(['media'])
   return { published: true, revision }
 }
 

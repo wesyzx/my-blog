@@ -4,6 +4,7 @@ const STABILITY_MS = 90_000
 
 export async function advanceSnapshot(snapshot, staging, {
   url, token, stateDir, now = Date.now(), transport = fetch, allowInitialEmpty = true,
+  onPublished, waitUntil,
 }, { snapshotPath, mediaPath, parseSnapshot, mediaIds }) {
   const endpoint = new URL(url)
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || !token || !stateDir) {
@@ -59,6 +60,13 @@ export async function advanceSnapshot(snapshot, staging, {
   })
   if (!response.ok || (await response.json())?.revision !== snapshot.revision) {
     throw new Error('Cloudflare did not confirm publication')
+  }
+  if (onPublished) {
+    const notification = Promise.resolve().then(() => onPublished(snapshot)).catch((error) => {
+      console.error(`International revalidation hook failed: ${error instanceof Error ? error.message : 'request error'}`)
+    })
+    if (typeof waitUntil === 'function') waitUntil(notification)
+    else await notification
   }
   return 'published'
 }

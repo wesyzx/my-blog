@@ -27,9 +27,14 @@ against the fixed publication endpoints and lets SSR read them directly before
 invalidating. This fallback adds no publisher URL configuration and does not affect
 the mainland site or any other page.
 
-Publication and withdrawal flows should call `/api/revalidate` only after the real
-publisher has committed its new snapshot. The response is `no-store` and contains
-resource names and status only; credentials are never returned or logged.
+The real Cloudflare snapshot publishers call the endpoint only after a confirmed
+active snapshot write. `ops/obsidian-publisher/snapshot-cycle.mjs` is shared by the
+posts and say ECS publishers, so it covers edits and withdrawals; the shelf sync
+calls it after its conditional snapshot PUT succeeds. The call is best-effort: a
+missing runtime secret skips it, while HTTP, redirect, and timeout failures are
+visible without rolling back the already successful snapshot publication. The
+endpoint is fixed to `https://www.guanyan.me/api/revalidate`; no public client
+receives the runtime secret. No Git push hook is involved.
 
 The isolated `/home-public` route passes an explicit `fresh` read mode to its
 shared homepage data readers. In that mode they skip KV and use their fixed

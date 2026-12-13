@@ -79,6 +79,12 @@ website changes are fetched and pending publisher commits are replayed before a
 normal push, including a bounded retry when a push races with a remote update.
 No force push or source database write is used.
 
+After a confirmed Cloudflare snapshot PUT, the posts and say publishers make a
+best-effort POST to the fixed international `/api/revalidate` endpoint. The shelf
+sync does the same after its conditional snapshot write. `EDGE_KV_REFRESH_SECRET`
+is read only at runtime; if absent, notification is skipped. Redirects, timeouts,
+and HTTP failures are logged without changing the already successful snapshot.
+
 The publisher notices article changes, commits and pushes them to `main`.
 EdgeOne must use this repository's `main` branch and must not force
 `CONTENT_SOURCE=notion`, `FOOD_CONTENT_SOURCE=notion`, or

@@ -15,6 +15,7 @@ import { advanceSay } from './say-cycle.mjs'
 import { exportPosts } from './posts-export.mjs'
 import { advanceSnapshot } from './snapshot-cycle.mjs'
 import { POSTS_MEDIA_PATH, POSTS_SNAPSHOT_PATH, parsePostsSnapshot, postSnapshotMedia } from '../../lib/posts-contract.mjs'
+import { notifyInternational } from './revalidate-international.mjs'
 
 setGlobalLogFunction(() => {})
 const counters = { reads: 0, blocked: 0 }
@@ -62,6 +63,7 @@ async function main() {
         url: process.env.SAY_PUBLISH_URL,
         token: process.env.SAY_PUBLISH_TOKEN,
         stateDir: process.env.STATE_DIRECTORY,
+        onPublished: () => notifyInternational(['say']),
       })
       console.log(JSON.stringify({ phase, count: snapshot.entries.length, revision: snapshot.revision, counters }))
       return
@@ -74,6 +76,7 @@ async function main() {
         token: process.env.POSTS_PUBLISH_TOKEN,
         stateDir: process.env.STATE_DIRECTORY,
         allowInitialEmpty: process.env.POSTS_ALLOW_EMPTY_INITIAL === '1',
+        onPublished: () => notifyInternational(['posts']),
       }, {
         snapshotPath: POSTS_SNAPSHOT_PATH, mediaPath: POSTS_MEDIA_PATH,
         parseSnapshot: parsePostsSnapshot, mediaIds: postSnapshotMedia,

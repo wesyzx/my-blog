@@ -38,7 +38,7 @@ const workerPackage = {
 }
 
 mkdirSync(stage, { recursive: true })
-const excluded = new Set([join('app', 'food'), join('content', 'obsidian', 'food')])
+const excluded = new Set([join('app', 'home-cache-check'), join('app', 'food'), join('content', 'obsidian', 'food')])
 for (const name of ['app', 'components', 'content', 'lib', 'public', 'scripts', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json']) {
   const destination = join(stage, name)
   rmSync(destination, { recursive: true, force: true })

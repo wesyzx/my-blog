@@ -1,16 +1,25 @@
 import type { NextConfig } from 'next'
 
+const cacheHome = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' && process.env.BLOG_WORKERS_BUILD !== '1'
+const anonymousHtml = {
+  has: [{ type: 'header' as const, key: 'accept', value: 'text/html.*' }],
+  missing: [
+    ...['rsc', 'next-router-prefetch', 'next-router-state-tree', 'next-router-segment-prefetch', 'authorization', 'cookie']
+      .map(key => ({ type: 'header' as const, key })),
+    { type: 'query' as const, key: '_rsc' },
+  ],
+}
+
 const nextConfig: NextConfig = {
+  async rewrites() {
+    return { beforeFiles: cacheHome ? [{
+      source: '/home-cache-check', destination: '/home-cache-check/public', ...anonymousHtml,
+    }] : [], afterFiles: [], fallback: [] }
+  },
   async headers() {
-    const cacheHome = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' && process.env.BLOG_WORKERS_BUILD !== '1'
     return [...(cacheHome ? [{
       source: '/',
-      has: [{ type: 'header' as const, key: 'accept', value: 'text/html.*' }],
-      missing: [
-        ...['rsc', 'next-router-prefetch', 'next-router-state-tree', 'next-router-segment-prefetch', 'authorization', 'cookie']
-          .map(key => ({ type: 'header' as const, key })),
-        { type: 'query' as const, key: '_rsc' },
-      ],
+      ...anonymousHtml,
       // Makers otherwise derives a private edge policy from the dynamic SSR response.
       headers: [
         { key: 'Cache-Control', value: 'public, max-age=10, s-maxage=15, must-revalidate, durable' },

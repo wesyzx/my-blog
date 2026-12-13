@@ -54,10 +54,15 @@ const galleryConfig = (bundleData as { galleryLive?: { managedIds: string[] } | 
 const liveGalleryEnabled = Boolean(galleryConfig && process.env.GALLERY_LIVE_READ !== '0')
 let galleryFresh: { items: GalleryItem[]; expires: number } | undefined
 
-export const getAllGalleryItems = cache(async (fresh = false): Promise<GalleryItem[]> => {
+export interface GalleryReadResult {
+  items: GalleryItem[]
+  ok: boolean
+}
+
+export const getAllGalleryItemsWithStatus = cache(async (fresh = false): Promise<GalleryReadResult> => {
   const bundled = bundleData.gallery as GalleryItem[]
-  if (!liveGalleryEnabled || !galleryConfig) return bundled
-  if (!fresh && galleryFresh && Date.now() < galleryFresh.expires) return galleryFresh.items
+  if (!liveGalleryEnabled || !galleryConfig) return { items: bundled, ok: true }
+  if (!fresh && galleryFresh && Date.now() < galleryFresh.expires) return { items: galleryFresh.items, ok: true }
 
   // A failed fetch must never show previously withdrawn Worker albums.
   const local = bundled.filter((album) => album.source !== 'r2')
@@ -80,12 +85,16 @@ export const getAllGalleryItems = cache(async (fresh = false): Promise<GalleryIt
       return await liveGallery(local, galleryConfig.managedIds, manifest) as GalleryItem[]
     }))
     galleryFresh = { items, expires: Date.now() + GALLERY_FRESH_MS }
-    return items
+    return { items, ok: true }
   } catch {
-    return local
+    return { items: local, ok: false }
   } finally {
     otherRequests.abort()
   }
+})
+
+export const getAllGalleryItems = cache(async (fresh = false): Promise<GalleryItem[]> => {
+  return (await getAllGalleryItemsWithStatus(fresh)).items
 })
 
 export async function getGalleryBySlug(slug: string): Promise<GalleryItem | null> {

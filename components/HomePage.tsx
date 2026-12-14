@@ -15,10 +15,10 @@ function HomeSayImage({ digest, alt, small = false, split = false }: {
   digest: string; alt: string; small?: boolean; split?: boolean
 }) {
   const src = sayImageUrl(digest)
-  const dimensions = small ? { width: 72, height: 72 } : { width: 320, height: 240 }
+  const dimensions = small ? { width: 48, height: 48 } : { width: 320, height: 240 }
   const thumbs = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' ? thumbSources(src) : null
   if (!thumbs) return <Image src={src} alt={alt} {...dimensions} unoptimized />
-  const sizes = small ? '72px' : split ? '(max-width: 720px) 46vw, 202px' : '(max-width: 720px) 92vw, 404px'
+  const sizes = small ? '48px' : split ? '(max-width: 720px) 46vw, 202px' : '(max-width: 720px) 92vw, 404px'
   // eslint-disable-next-line @next/next/no-img-element
   return <img {...thumbs} {...dimensions} sizes={sizes} alt={alt} loading="lazy" decoding="async" />
 }
@@ -84,6 +84,15 @@ async function HomeContent({ fresh = false, apexCache = false }: HomePageOptions
   const endDate = new Date(); const startDate = new Date(endDate); startDate.setUTCDate(endDate.getUTCDate() - 364)
   const visibleUpdates = updates.filter((item) => { const date = itemDateKey(item.date); return date >= startDate.toISOString().slice(0, 10) && date <= endDate.toISOString().slice(0, 10) })
   const recentSay = say?.entries.slice(0, 3) ?? []
+  const [featuredSay, ...olderSay] = recentSay.map((entry, index) => {
+    const images = entry.parts.filter((part): part is { image: string; alt: string } => 'image' in part)
+    const image = images[0]
+    const label = sayExcerpt(entry) || entry.title || image?.alt || '图片说说'
+    const isFresh = index === 0
+    return <Link className={`home-say-item${isFresh ? ' home-say-item--fresh' : ' home-say-item--short'}${isFresh && images.length ? ' home-say-item--with-image' : ''}`} href={`/say/${entry.id}`} aria-label={`${dateLabel(entry.date)} ${label}`} key={entry.id}>
+      {isFresh ? <><span className="home-say-copy"><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span></span>{images.length > 0 && <span className={`home-say-images home-say-images--${Math.min(images.length, 3)}`} aria-label={`${images.length} 张配图`}>{images.slice(0, 3).map((part, imageIndex) => <HomeSayImage key={part.image + imageIndex} digest={part.image} split={images.length > 1} alt={part.alt || '说说配图'} />)}</span>}</> : <><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span>{image && <HomeSayImage small digest={image.image} alt={image.alt || '说说配图'} />}</>}
+    </Link>
+  })
   const recentAlbums = albums.slice(0, 2)
   const now = new Date(); const nowShanghai = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit' }).formatToParts(now); const monthPrefix = `${nowShanghai.find((part) => part.type === 'year')?.value}-${nowShanghai.find((part) => part.type === 'month')?.value}`
   const activities = workouts.ok ? workouts.data.activities : []; const monthActivities = activities.filter((item) => shanghaiDate(item.startedAt).startsWith(monthPrefix))
@@ -96,15 +105,11 @@ async function HomeContent({ fresh = false, apexCache = false }: HomePageOptions
   return <>
     <div className="home-masthead"><ArchiveHeatmap updates={visibleUpdates} variant="home" /></div>
     {!postsOk ? <Section id="posts-title" title="博文" href="/posts"><Unavailable label="博文" /></Section> : posts && posts.length > 0 && <Section id="posts-title" title="博文" href="/posts"><div className="home-posts">{posts.slice(0, 3).map((post) => <article key={post.slug}><time dateTime={post.date}>{dateLabel(post.date)}</time><h3><Link href={`/posts/${encodeURIComponent(post.slug)}`}>{post.title}</Link></h3>{post.excerpt && <p>{post.excerpt}</p>}</article>)}</div></Section>}
-    {!sayOk ? <Section id="say-title" title="说说" href="/say"><Unavailable label="说说" /></Section> : <Section id="say-title" title="说说" href="/say"><div className="home-say">{recentSay.map((entry, index) => {
-      const images = entry.parts.filter((part): part is { image: string; alt: string } => 'image' in part)
-      const image = images[0]
-      const label = sayExcerpt(entry) || entry.title || image?.alt || '图片说说'
-      const isFresh = index === 0
-      return <Link className={`home-say-item${isFresh ? ' home-say-item--fresh' : ' home-say-item--short'}${isFresh && images.length ? ' home-say-item--with-image' : ''}`} href={`/say/${entry.id}`} aria-label={`${dateLabel(entry.date)} ${label}`} key={entry.id}>
-        {isFresh ? <><span className="home-say-copy"><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span></span>{images.length > 0 && <span className={`home-say-images home-say-images--${Math.min(images.length, 3)}`} aria-label={`${images.length} 张配图`}>{images.slice(0, 3).map((part, imageIndex) => <HomeSayImage key={part.image + imageIndex} digest={part.image} split={images.length > 1} alt={part.alt || '说说配图'} />)}</span>}</> : <><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span>{image && <HomeSayImage small digest={image.image} alt={image.alt || '说说配图'} />}</>}
-      </Link>
-    })}{!recentSay.length && <p className="empty-state">暂时还没有公开说说。</p>}</div></Section>}
+    {!sayOk ? <Section id="say-title" title="说说" href="/say"><Unavailable label="说说" /></Section> : <Section id="say-title" title="说说" href="/say"><div className="home-say">
+      {featuredSay}
+      {olderSay.length > 0 && <div className="home-say-list">{olderSay}</div>}
+      {!featuredSay && <p className="empty-state">暂时还没有公开说说。</p>}
+    </div></Section>}
     {!galleryOk ? <Section id="album-title" title="相册" href="/gallery"><Unavailable label="相册" /></Section> : <Section id="album-title" title="相册" href="/gallery"><div className="home-albums">{recentAlbums.map((album) => { const media = album.images.find((item) => item.kind !== 'video') ?? album.images[0]; const src = album.cover || (media?.kind === 'video' ? galleryVideoPoster(media) : media?.src); return <Link href={`/gallery/${encodeURIComponent(album.slug)}`} key={album.slug}>{src ? <Image src={src} alt={`${album.title}封面`} width={media?.width ?? 4} height={media?.height ?? 3} unoptimized /> : <span className="home-album-placeholder" aria-label={`${album.title}暂无封面`}>暂无封面</span>}<span><time dateTime={album.date}>{formatGalleryDate(album.date)}</time>{album.title}<b aria-hidden="true">↗</b></span></Link> })}{!recentAlbums.length && <p className="empty-state">暂时还没有公开相册。</p>}</div></Section>}
     <div className="home-extras"><Section id="workout-title" title="运动" href="/workouts">{workoutsOk ? <dl className="home-workout"><div><dt>{nowShanghai.find((part) => part.type === 'month')?.value} 月运动次数</dt><dd><strong className="home-workout-count">{monthActivities.length}</strong> <small>次</small></dd></div><div><dt>最近一次</dt><dd>{activities[0] ? `${shanghaiDate(activities[0].startedAt).replace(/-/g, '.')} · ${workoutType(activities[0].type)} · ${durationLabel(activities[0].durationSeconds)}` : '暂时没有记录'}</dd></div></dl> : <Unavailable label="运动" />}</Section><Section id="shelf-title" title="书影音" href="/shelf">{shelfOk ? <div className="home-shelf">{shelfItems.map((item) => <Link href="/shelf" key={item.id}><Image src={item.cover} alt={`${item.title}封面`} width={120} height={180} unoptimized /><span>{item.title}<small>{shelfKindLabel(item.kind)}</small></span></Link>)}{!shelfItems.length && <p className="empty-state">暂时还没有书影音收藏。</p>}</div> : <Unavailable label="书影音" />}</Section></div>
   </>

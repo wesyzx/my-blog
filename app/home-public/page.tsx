@@ -1,18 +1,15 @@
 import { notFound } from 'next/navigation'
 import HomePage from '@/components/HomePage'
 
-// This route is intentionally isolated from the dynamic root route. The proxy
-// only selects it for anonymous international HTML requests.
+// Both EdgeOne projects can opt into this isolated anonymous homepage.
+// Use the real homepage canonical and allow indexing after an internal rewrite.
 export const dynamic = 'force-static'
 export const revalidate = 60
-export const metadata = {
-  title: '轨道之外',
-  robots: { index: false, follow: false },
-}
+export { homeMetadata as metadata } from '@/lib/metadata'
 
 export default function PublicHome() {
-  if (process.env.EDGEONE_INTERNATIONAL_HOME_CACHE !== '1' || process.env.BLOG_WORKERS_BUILD === '1') {
-    notFound()
-  }
+  const enabled = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' ||
+    process.env.EDGEONE_MAINLAND_PAGE_CACHE === '1'
+  if (!enabled || process.env.BLOG_WORKERS_BUILD === '1') notFound()
   return <HomePage fresh />
 }

@@ -249,8 +249,17 @@ NEODB_TOKEN=... npm run shelf:sync:neodb
 | `EDGE_KV_PROXY_URL` | EdgeOne KV 代理地址 |
 | `EDGE_KV_REFRESH_SECRET` | KV 刷新接口密钥 |
 | `EDGEONE_INTERNATIONAL_HOME_CACHE` | 国际站首页缓存开关 |
+| `EDGEONE_MAINLAND_PAGE_CACHE` | 国内匿名首页缓存开关，默认关闭，构建时设为 `1` 启用 |
 
 生产环境还需要把对应的 Worker secret、R2/D1 绑定和 GitHub Actions secret 配置在部署平台。密钥、token、API key 和 webhook 不应写入 README、快捷指令源码或仓库文件。
+
+### 首页缓存和用量核对
+
+两个 EO 项目分别构建，只在对应项目启用自己的开关。Cloudflare Vinext 不使用这两项。只有匿名、无参数的首页 HTML 请求可以进入缓存入口。带 Cookie、鉴权、预取、站内导航和重新加载的请求走原路径。文章正文、评论、媒体及上传接口不套用首页规则。
+
+国内首页每 60 秒可重新生成。边缘节点可缓存 60 秒，刷新时允许沿用旧页面 300 秒。发布器目前只通知国际站，紧急撤稿时还需核对国内首页并按需清理边缘缓存。更改开关后需要重新构建。
+
+上线后分别核对 `X-Blog-Route`、`X-Nextjs-Cache` 和 `EO-Cache-Status`，再对照同等流量下每天的 Cloud Functions 调用次数与内存时长。5 万 GB-s 按 30 天均摊约 1667 GB-s/天，若预留三成余量则约为 1167 GB-s/天。详见[缓存验证与回滚](docs/edgeone-kv.md#homepage-cache-and-rollout)。
 
 ## 自动化部署
 

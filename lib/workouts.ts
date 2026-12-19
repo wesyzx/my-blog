@@ -106,6 +106,7 @@ function snapshotReader<T>(getUrl: () => URL | null, normalize: (payload: unknow
           : { ok: false, status: 502, error: 'snapshot_unavailable' }
       }
     })()
+    if (fresh) return result
     const entry = { url: url.href, expires: Infinity, result }
     cached = entry
     const snapshot = await result

@@ -35,9 +35,34 @@ function validBody(body) {
   return parsed !== null && typeof parsed === 'object'
 }
 async function fetchSnapshot(route) {
-  const response = await fetch(new URL(route.path, route.origin), { headers: { accept: 'application/json' }, redirect: 'error' })
-  if (!response.ok) throw new Error('upstream_unavailable')
-  const body = await response.text()
+  const response = await fetch(new URL(route.path, route.origin), {
+    headers: { accept: 'application/json' }, redirect: 'error',
+    signal: globalThis.AbortSignal?.timeout?.(3500),
+  })
+  if (!response.ok || !response.body || Number(response.headers.get('content-length')) > MAX_BYTES) {
+    void response.body?.cancel().catch(() => {})
+    throw new Error('upstream_unavailable')
+  }
+  // Enforce the same limit on decoded bytes even for compressed or chunked data.
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let length = 0
+  let body = ''
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      length += value.byteLength
+      if (length > MAX_BYTES) throw new Error('snapshot_too_large')
+      body += decoder.decode(value, { stream: true })
+    }
+    body += decoder.decode()
+  } catch (error) {
+    void reader.cancel().catch(() => {})
+    throw error
+  } finally {
+    reader.releaseLock()
+  }
   if (!validBody(body)) throw new Error('invalid_snapshot')
   return body
 }

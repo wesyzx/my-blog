@@ -1,19 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
-const BYPASS_HEADERS = [
-  'cookie',
-  'authorization',
-  'rsc',
-  'next-router-prefetch',
-  'next-router-state-tree',
-  'next-router-segment-prefetch',
-  'purpose',
-  'sec-purpose',
-  'next-action',
-]
-
-// Keep the matcher scoped to the real homepage. The host and request checks
-// below are still required because the same build serves Preview and mainland.
+// Next can strip Flight headers before invoking proxy. Exclude them in the
+// matcher as well as in the handler. Matcher values must be static literals.
 export const config = {
   matcher: [{
     source: '/',
@@ -24,25 +12,44 @@ export const config = {
       { type: 'header' as const, key: 'next-router-prefetch' },
       { type: 'header' as const, key: 'next-router-state-tree' },
       { type: 'header' as const, key: 'next-router-segment-prefetch' },
+      { type: 'header' as const, key: 'next-url' },
       { type: 'header' as const, key: 'purpose' },
       { type: 'header' as const, key: 'sec-purpose' },
       { type: 'header' as const, key: 'next-action' },
+      { type: 'header' as const, key: 'range' },
       { type: 'query' as const, key: '_rsc' },
     ],
   }],
 }
 
+const bypassHeaders = config.matcher[0].missing.filter(rule => rule.type === 'header')
+
+function acceptsHtml(accept: string | null) {
+  return accept?.toLowerCase().split(',').some(item => {
+    const [type, ...params] = item.split(';').map(part => part.trim())
+    return type === 'text/html' && !params.some(param => /^q\s*=\s*0(?:\.0*)?$/.test(param))
+  })
+}
+
 export function proxy(request: NextRequest) {
   const { headers, nextUrl } = request
-  const acceptsHtml = headers.get('accept')?.split(',').some((value) => value.trim().startsWith('text/html'))
-  const cacheEnabled = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' && process.env.BLOG_WORKERS_BUILD !== '1'
-
-  if (!cacheEnabled || headers.get('host') !== 'blog.guanyan.me' || request.method !== 'GET' ||
-    nextUrl.search || !acceptsHtml || BYPASS_HEADERS.some((key) => headers.has(key))) {
+  const host = headers.get('host')
+  const mainland = host === 'guanyan.me' && process.env.EDGEONE_MAINLAND_PAGE_CACHE === '1'
+  const international = host === 'blog.guanyan.me' && process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1'
+  if ((!mainland && !international) || process.env.BLOG_WORKERS_BUILD === '1' ||
+    request.method !== 'GET' || nextUrl.pathname !== '/' || nextUrl.search ||
+    !acceptsHtml(headers.get('accept')) || bypassHeaders.some(rule => headers.has(rule.key)) ||
+    /\bno-(?:store|cache)\b/i.test(headers.get('cache-control') || '')) {
     return NextResponse.next()
   }
 
   const target = nextUrl.clone()
   target.pathname = '/home-public'
-  return NextResponse.rewrite(target)
+  const response = NextResponse.rewrite(target)
+  response.headers.set('EO-CDN-Cache-Control', mainland
+    ? 'public, s-maxage=60, stale-while-revalidate=300, durable'
+    : 'public, s-maxage=15, must-revalidate, durable')
+  // Identifies the selected route. Only the CDN can report a cache hit.
+  response.headers.set('X-Blog-Route', 'home-isr')
+  return response
 }

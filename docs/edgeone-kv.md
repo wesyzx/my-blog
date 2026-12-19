@@ -36,6 +36,14 @@ visible without rolling back the already successful snapshot publication. The
 endpoint is fixed to `https://blog.guanyan.me/api/revalidate`; no public client
 receives the runtime secret. No Git push hook is involved.
 
+## Homepage cache and rollout
+
+The mainland and international projects opt into the same `/home-public` implementation in separate builds. The mainland project uses `EDGEONE_MAINLAND_PAGE_CACHE=1`, the international project uses `EDGEONE_INTERNATIONAL_HOME_CACHE=1`. Set only the matching flag before the build. Both default to off. The Vinext build excludes the proxy and this route. A change to either flag requires a rebuild.
+
+Only anonymous HTML GET requests to `/` on the matching host qualify. Queries (including `home_retry` and `_rsc`), cookies, credentials, ranges, prefetches, Flight requests, server actions and explicit cache bypasses keep the dynamic route. The proxy does not match articles, media or APIs. Both homepages regenerate on the Next 60s interval. The mainland EO directive permits 60s fresh and 300s stale during refresh. The international EO directive requests 15s fresh and mandatory revalidation. The publisher still targets only the international project. Next invalidation does not purge independent CDN copies. Check the public homepage after edits and withdrawals, and purge the homepage on EO when immediate removal is required.
+
+Use `npm run build --ignore-scripts` with the intended flag, then `node test/smoke-home-cache.mjs mainland` (or `international` or `off`) to check the local standalone output. Compare two ordinary GETs with `Accept: text/html` after deployment. `X-Blog-Route: home-isr` identifies routing, `X-Nextjs-Cache` describes the Next cache and `EO-Cache-Status` describes edge hits. Verify that the edge preserves query parameters and skips stateful requests **before** cache lookup. If a bypass gets a cached HTML response, disable the flag, rebuild and purge `/`. Compare daily Cloud Functions GB-s and calls against the same traffic mix, including requests to media and APIs. A local hit cannot establish a billing reduction.
+
 The isolated `/home-public` route passes an explicit `fresh` read mode to its
 shared homepage data readers. In that mode they skip KV and use their fixed
 publication origins with `cache: 'no-store'`, regardless of whether the refresh

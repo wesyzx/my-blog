@@ -1,3 +1,4 @@
+import { homeReader } from '@/lib/home-reader'
 import Image from 'next/image'
 import Link from 'next/link'
 import ArchiveHeatmap from '@/components/ArchiveHeatmap'
@@ -39,21 +40,6 @@ function RetryLink() { return <Link href={retryHref}>重新加载</Link> }
 function Unavailable({ label }: { label: string }) { return <p className="empty-state" role="status">{label}暂不可用，<RetryLink />。</p> }
 function Section({ id, title, href, children }: { id: string; title: string; href: string; children: React.ReactNode }) {
   return <section className="home-section" aria-labelledby={id}><header className="home-section-heading"><h2 id={id}>{title}</h2><Link href={href} className="home-more">全部{title} <span aria-hidden="true">↗</span></Link></header>{children}</section>
-}
-
-function homeReader<T>(load: (fresh?: boolean) => Promise<T>, valid: (data: T) => boolean) {
-  const cached: Partial<Record<'apex' | 'default', { value: T; expires: number }>> = {}
-  return async (fresh = false, apexCache = false) => {
-    if (fresh || (!apexCache && process.env.EDGEONE_INTERNATIONAL_HOME_CACHE !== '1')) return load(fresh)
-    const scope = apexCache ? 'apex' : 'default'
-    const start = Date.now()
-    const current = cached[scope]
-    if (current && start < current.expires) return current.value
-    const value = await load(false)
-    const expires = start + 15_000
-    if (valid(value) && expires > (cached[scope]?.expires ?? 0)) cached[scope] = { value, expires }
-    return value
-  }
 }
 
 const homePosts = homeReader(getAllPosts, data => data !== null)

@@ -100,9 +100,10 @@ export const getAllGalleryItemsWithStatus = cache(async (fresh = false, apexCach
   const bundled = bundleData.gallery as GalleryItem[]
   if (!liveGalleryEnabled || !galleryConfig) return { items: bundled, ok: true }
 
+  if (fresh) return loadGalleryManifest(bundled, galleryConfig.managedIds)
   const scope = apexCache ? apexGalleryCache : defaultGalleryCache
-  if (!fresh && scope.current && Date.now() < scope.current.expires) return scope.current.result
-  if (!fresh && scope.pending) return scope.pending
+  if (scope.current && Date.now() < scope.current.expires) return scope.current.result
+  if (scope.pending) return scope.pending
 
   const pending = loadGalleryManifest(bundled, galleryConfig.managedIds)
   if (apexCache) {

@@ -1,19 +1,19 @@
 import type { NextConfig } from 'next'
 
+const edgeOne = process.env.BLOG_WORKERS_BUILD !== '1'
+const mainland = edgeOne && process.env.EDGEONE_MAINLAND_PAGE_CACHE === '1'
+const international = edgeOne && process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1'
+
 const nextConfig: NextConfig = {
+  // The prerender and proxy must agree on the same build-time switches.
+  env: {
+    EDGEONE_MAINLAND_PAGE_CACHE: mainland ? '1' : '0',
+    EDGEONE_INTERNATIONAL_HOME_CACHE: international ? '1' : '0',
+  },
+  // Bound the default year-long CDN stale window on the 60s ISR route.
+  ...(mainland || international ? { expireTime: mainland ? 360 : 60 } : {}),
   async headers() {
-    const cacheHome = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' && process.env.BLOG_WORKERS_BUILD !== '1'
-    return [...(cacheHome ? [{
-      // The proxy rewrites anonymous / requests to this private destination.
-      // Do not attach this policy to /: dynamic fallback responses must not
-      // inherit a stale homepage cache header.
-      source: '/home-public',
-      // Makers otherwise derives a private edge policy from the dynamic SSR response.
-      headers: [
-        { key: 'Cache-Control', value: 'public, max-age=10, s-maxage=15, must-revalidate, durable' },
-        { key: 'EO-CDN-Cache-Control', value: 'public, s-maxage=15, durable' },
-      ],
-    }] : []), {
+    return [{
       source: '/publish-status.json',
       headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }],
     }, {

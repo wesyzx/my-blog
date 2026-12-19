@@ -98,6 +98,31 @@ test('a background refresh cannot overwrite a later POST refresh', async () => {
     assert.deepEqual(JSON.parse(JSON.parse(kv.record).body), { version: 3 })
   } finally { globalThis.fetch = oldFetch }
 })
+test('KV rejects oversized announced and streamed bodies, then retries split UTF-8 normally', async t => {
+  const kv = makeKV(null)
+  let cancelled = 0
+  const limit = 1024 * 1024
+  const bytes = new TextEncoder().encode('{"title":"首页"}')
+  const inputs = [
+    new Response(new ReadableStream({ cancel() { cancelled++ } }), { headers: { 'content-length': String(limit + 1) } }),
+    new Response(new ReadableStream({
+      start(controller) { controller.enqueue(new Uint8Array(limit)); controller.enqueue(new Uint8Array(1)) },
+      cancel() { cancelled++ },
+    })),
+    new Response(new ReadableStream({
+      start(controller) { controller.enqueue(bytes.slice(0, 11)); controller.enqueue(bytes.slice(11)); controller.close() },
+    })),
+  ]
+  t.mock.method(globalThis, 'fetch', async () => inputs.shift())
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await onRequest(context({ kv }))).status, 502)
+    assert.equal(kv.puts.length, 0)
+  }
+  assert.equal(cancelled, 2)
+  assert.deepEqual(await (await onRequest(context({ kv }))).json(), { title: '首页' })
+  assert.equal(kv.puts.length, 1)
+})
+
 const FRESH_MS = 5 * 60 * 1000
 test('all SSR readers retain optional proxy and existing fallback', () => {
   for (const file of ['posts.ts', 'say.ts', 'workouts.ts', 'shelf.ts']) {

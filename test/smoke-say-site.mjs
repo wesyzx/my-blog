@@ -115,7 +115,7 @@ test('production say pages prioritize the body and isolate comments across live 
     assert.equal(result.status, 200)
     assert.match(result.headers.get('cache-control'), /no-store/)
     assert.match(result.html, /初次发布/)
-    assert.ok(result.html.includes(`src="${siteMedia}"`))
+    assert.match(result.html, new RegExp(`src="${siteMedia}\\?w=(320|640)"`))
     assert.ok(!result.html.includes(workerOrigin))
     assert.doesNotMatch(result.html, /<em>纯文本<\/em>/)
   }

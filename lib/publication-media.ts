@@ -14,15 +14,19 @@ export async function publicationMedia(request: Request, hash: string, {
 }) {
   if (hash.length !== 64 || !digest.test(hash)) return new Response(null, { status: 404, headers: noStore })
   if (!origin) return new Response(null, { status: 503, headers: noStore })
+  return proxyPublicationMedia(new URL(`${path}${hash}`, origin), request.signal, { limit, types, downloads })
+}
 
-  const timeout = AbortSignal.timeout(8_000)
+export async function proxyPublicationMedia(url: URL, signal: AbortSignal, {
+  limit, types, downloads = false, accept, timeoutMs = 8_000,
+}: { limit: number; types: Set<string>; downloads?: boolean; accept?: string; timeoutMs?: number }) {
+  const timeout = AbortSignal.timeout(timeoutMs)
+  const requestHeaders = new Headers({ 'Accept-Encoding': 'identity' })
+  if (accept) requestHeaders.set('Accept', accept)
   try {
-    const upstream = await fetchUpstream(new URL(`${path}${hash}`, origin), {
-      cache: 'no-store',
-      redirect: 'error',
-      credentials: 'omit',
-      headers: { 'Accept-Encoding': 'identity' },
-      signal: AbortSignal.any([timeout, request.signal]),
+    const upstream = await fetchUpstream(url, {
+      cache: 'no-store', redirect: 'error', credentials: 'omit', headers: requestHeaders,
+      signal: AbortSignal.any([timeout, signal]),
     })
     const type = upstream.headers.get('content-type')?.toLowerCase()
     const length = upstream.headers.get('content-length')

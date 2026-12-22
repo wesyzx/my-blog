@@ -6,8 +6,10 @@ import { fetchEdgeKVProxy } from './edgeone-kv'
 
 export { formatSayDate, SAY_COMMENTS_ANCHOR, sayExcerpt, sayHref, sayImageUrl, sayLabel } from './say-display'
 
+export const DEFAULT_SAY_ORIGIN = 'https://say.215320.xyz'
+
 export function getSayOrigin() {
-  const configured = process.env.SAY_API_URL ?? (process.env.NODE_ENV === 'production' ? 'https://say.215320.xyz' : undefined)
+  const configured = process.env.SAY_API_URL ?? (process.env.NODE_ENV === 'production' ? DEFAULT_SAY_ORIGIN : undefined)
   if (!configured) return null
   try {
     const endpoint = new URL(configured)

@@ -15,13 +15,12 @@ import { AUTHOR_NAME, PROFILE_AVATAR } from '@/lib/site-branding'
  * 同一页只展开一条，由 SayList 持有 openId —— 一次只挂一个 Artalk 实例。
  * 详情页（detail=true）：评论区由页面自己渲染，这里只保留一个跳回评论区的锚点。
  */
-export default function SayItem({ entry, detail = false, commentsOpen = false, onToggleComments, useThumbs = false }: {
+export default function SayItem({ entry, detail = false, commentsOpen = false, onToggleComments }: {
   entry: SayEntry
   detail?: boolean
   /** 列表页：这条说说下方的评论区是否展开 */
   commentsOpen?: boolean
   onToggleComments?: () => void
-  useThumbs?: boolean
 }) {
   const href = sayHref(entry.id)
   const date = formatSayDate(entry.date)
@@ -34,7 +33,7 @@ export default function SayItem({ entry, detail = false, commentsOpen = false, o
         <span className="say-author-name">{AUTHOR_NAME}</span>
         <time className="say-date" dateTime={entry.date}>{date}</time>
       </header>
-      <SayBody entry={entry} useThumbs={useThumbs} />
+      <SayBody entry={entry} />
       <footer className="say-actions">
         {detail ? (
           <a className="say-comment-link" href={`#${SAY_COMMENTS_ANCHOR}`}>

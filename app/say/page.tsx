@@ -8,7 +8,7 @@ export default function SayPage() {
   return (
     <div className="page-shell narrow animate-fade-up">
       <PageHeader title="说说" />
-      <SayList useThumbs={process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1'} />
+      <SayList />
     </div>
   )
 }

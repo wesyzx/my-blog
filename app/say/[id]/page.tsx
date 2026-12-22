@@ -41,7 +41,7 @@ export default async function SayDetailPage(props: Props) {
       {entry ? (
         <>
           <h1 className="sr-only">说说</h1>
-          <SayItem entry={entry} detail useThumbs={process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1'} />
+          <SayItem entry={entry} detail />
           {galleries.length > 0 && <nav className="say-related" aria-label="关联相册"><span>相关相册</span>{galleries.map((album) => <Link key={album.slug} href={`/gallery/${encodeURIComponent(album.slug)}`}>{album.title} ↗</Link>)}</nav>}
           <section id={SAY_COMMENTS_ANCHOR} className="comments-section say-comments" aria-labelledby="say-comments-title" tabIndex={-1}>
             {/* 可见的「评论」标题会撑出一条分节线，这里只保留语义标签，视觉标签交给表单下方的计数行 */}

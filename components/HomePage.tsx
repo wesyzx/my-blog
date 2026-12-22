@@ -10,18 +10,11 @@ import { getSayData, getSayOrigin, sayExcerpt, sayImageUrl } from '@/lib/say'
 import { getAllSiteUpdates } from '@/lib/site-updates'
 import { getShelfData, getShelfOrigin, isLiveShelf } from '@/lib/shelf'
 import { getWorkoutsData } from '@/lib/workouts'
-import { thumbSources } from '@/lib/thumbs.mjs'
 
-function HomeSayImage({ digest, alt, small = false, split = false }: {
-  digest: string; alt: string; small?: boolean; split?: boolean
-}) {
-  const src = sayImageUrl(digest)
+function HomeSayImage({ digest, alt, small = false }: { digest: string; alt: string; small?: boolean }) {
+  const src = `${sayImageUrl(digest)}?w=${small ? 320 : 640}`
   const dimensions = small ? { width: 48, height: 48 } : { width: 320, height: 240 }
-  const thumbs = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' ? thumbSources(src) : null
-  if (!thumbs) return <Image src={src} alt={alt} {...dimensions} unoptimized />
-  const sizes = small ? '48px' : split ? '(max-width: 720px) 46vw, 202px' : '(max-width: 720px) 92vw, 404px'
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img {...thumbs} {...dimensions} sizes={sizes} alt={alt} loading="lazy" decoding="async" />
+  return <Image src={src} alt={alt} {...dimensions} unoptimized />
 }
 
 function dateLabel(date: string) { const key = itemDateKey(date); return key ? key.replace(/-/g, '.') : date }
@@ -76,7 +69,7 @@ async function HomeContent({ fresh = false, apexCache = false }: HomePageOptions
     const label = sayExcerpt(entry) || entry.title || image?.alt || '图片说说'
     const isFresh = index === 0
     return <Link className={`home-say-item${isFresh ? ' home-say-item--fresh' : ' home-say-item--short'}${isFresh && images.length ? ' home-say-item--with-image' : ''}`} href={`/say/${entry.id}`} aria-label={`${dateLabel(entry.date)} ${label}`} key={entry.id}>
-      {isFresh ? <><span className="home-say-copy"><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span></span>{images.length > 0 && <span className={`home-say-images home-say-images--${Math.min(images.length, 3)}`} aria-label={`${images.length} 张配图`}>{images.slice(0, 3).map((part, imageIndex) => <HomeSayImage key={part.image + imageIndex} digest={part.image} split={images.length > 1} alt={part.alt || '说说配图'} />)}</span>}</> : <><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span>{image && <HomeSayImage small digest={image.image} alt={image.alt || '说说配图'} />}</>}
+      {isFresh ? <><span className="home-say-copy"><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span></span>{images.length > 0 && <span className={`home-say-images home-say-images--${Math.min(images.length, 3)}`} aria-label={`${images.length} 张配图`}>{images.slice(0, 3).map((part, imageIndex) => <HomeSayImage key={part.image + imageIndex} digest={part.image} alt={part.alt || '说说配图'} />)}</span>}</> : <><time dateTime={entry.date}>{dateLabel(entry.date).slice(5)}</time><span>{label}</span>{image && <HomeSayImage small digest={image.image} alt={image.alt || '说说配图'} />}</>}
     </Link>
   })
   const recentAlbums = albums.slice(0, 2)

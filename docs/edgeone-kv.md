@@ -40,18 +40,23 @@ receives the runtime secret. No Git push hook is involved.
 
 The mainland and international projects opt into the same `/home-public` implementation in separate builds. The mainland project uses `EDGEONE_MAINLAND_PAGE_CACHE=1`, the international project uses `EDGEONE_INTERNATIONAL_HOME_CACHE=1`. Set only the matching flag before the build. Both default to off. The Vinext build excludes the proxy and this route. A change to either flag requires a rebuild.
 
-Only anonymous HTML GET requests to `/` on the matching host qualify. Queries (including `home_retry` and `_rsc`), cookies, credentials, ranges, prefetches, Flight requests, server actions and explicit cache bypasses keep the dynamic route. The proxy does not match articles, media or APIs. Both homepages regenerate on the Next 60s interval. The mainland EO directive permits 60s fresh and 300s stale during refresh. The international EO directive requests 15s fresh and mandatory revalidation. The publisher still targets only the international project. Next invalidation does not purge independent CDN copies. Check the public homepage after edits and withdrawals, and purge the homepage on EO when immediate removal is required.
+Only anonymous HTML GET requests to `/` on the matching host qualify. Queries (including `home_retry` and `_rsc`), cookies, credentials, ranges, prefetches, Flight requests, server actions and explicit cache bypasses keep the dynamic route. The proxy does not match articles, media or APIs. Both homepages regenerate on the Next 60s interval. The mainland EO directive permits 60s fresh and 300s stale during refresh. The international EO directive requests 15s fresh and mandatory revalidation. The international refresh hook and mainland publication endpoint operate independently. Next invalidation does not purge independent CDN copies. Check the public homepage after edits and withdrawals, and purge the homepage on EO when immediate removal is required.
 
 Use `npm run build --ignore-scripts` with the intended flag, then `node test/smoke-home-cache.mjs mainland` (or `international` or `off`) to check the local standalone output. Compare two ordinary GETs with `Accept: text/html` after deployment. `X-Blog-Route: home-isr` identifies routing, `X-Nextjs-Cache` describes the Next cache and `EO-Cache-Status` describes edge hits. Verify that the edge preserves query parameters and skips stateful requests **before** cache lookup. If a bypass gets a cached HTML response, disable the flag, rebuild and purge `/`. Compare daily Cloud Functions GB-s and calls against the same traffic mix, including requests to media and APIs. A local hit cannot establish a billing reduction.
 
-The isolated `/home-public` route passes an explicit `fresh` read mode to its
-shared homepage data readers. In that mode they skip KV and use their fixed
-publication origins with `cache: 'no-store'`, regardless of whether the refresh
-secret exists. Ordinary pages and dynamic fallbacks do not pass this mode and keep
-their KV acceleration. A failed upstream read retains the existing safe behavior:
-invalid/missing posts or say data render their empty state, workout failures render
-no activities, and a shelf failure keeps the bundled shelf; a valid empty snapshot
-is accepted as empty and is not replaced by an older KV record.
+## Mainland publication
+
+Configure `MY_BLOG_KV` on the mainland Edge Function and `EDGE_KV_PROXY_URL=https://guanyan.me/kv-content` in mainland Next. Deploy the receiving code first. Configure a separate `MAINLAND_PUBLICATION_SECRET` on the mainland Edge Function, mainland Next server and trusted publishing jobs only. Keep the international hook's credential separate. Avoid simultaneous writers for the same resource. Keep publisher clocks synchronized and preserve the publisher state directory across upgrades.
+
+Rebuild the [ECS publisher](../ops/obsidian-publisher/README.md) for posts and say. Set the same dedicated publication credential on the shelf sync GitHub Actions job and the workouts Worker, then deploy that Worker. Shelf sync checks the confirmed snapshot again on unchanged runs. Workout sync sends the latest metrics after both R2 writes and retries with the next successful snapshot generation. It excludes route polylines. These jobs can still publish to the original services when mainland synchronization fails.
+
+For emergency rollback, set `MAINLAND_PUBLICATION_DISABLED=1` on the mainland Edge Function, regenerate the homepage and purge cached HTML. This bypasses both copies on reads while allowing corrected publications. Verify the original service is healthy before switching. Remove the flag once the current revision has been delivered and verify it again.
+
+A confirmed public snapshot is sent to `POST /api/publication` with a resource name, monotonic millisecond version and snapshot. A successful write invalidates `/home-public` in Next. Keep the entire stored record below 1 MiB. A valid empty snapshot withdraws the last entry. Do not delete the publication record for withdrawal, since that would re-enable fallback to the ordinary cache.
+
+Mainland `/home-public` and manual retries use `?published=1` and require `X-Edge-KV: published`. Ordinary cache hits cannot satisfy this check. Missing or invalid data falls back to the configured origin. International fresh reads continue to use the origin directly. If say remains unavailable, the homepage hides that section and partial annual counts and attempts a client refresh. A normal empty publication keeps its empty state.
+
+After enabling a writer, verify the response marker and compare the actual content with the confirmed origin on `/kv-content/say?published=1` and the public list. Repeat after five minutes and after an edit and a withdrawal. Check the anonymous homepage separately. Inspect publisher failures promptly. A disconnected publisher can leave the last accepted version visible until a newer version reaches the mainland. For urgent removals, confirm a corrected publication, purge independent CDN copies and verify the affected routes. An unavailable origin can still affect images, videos, gallery manifests and workout routes.
 
 Blob thumbnails remain on `app/thumbs/[...key]/route.ts` and are not routed through KV:
 PUT, GET, DELETE, metadata and source fallback semantics are unchanged. KV is only for

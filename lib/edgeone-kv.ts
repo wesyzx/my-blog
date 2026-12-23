@@ -19,9 +19,16 @@ export function getEdgeKVProxyUrl(resource: string): URL | null {
   } catch { return null }
 }
 
-export async function fetchEdgeKVProxy(resource: string, signal?: AbortSignal): Promise<Response | null> {
+export async function fetchEdgeKVProxy(resource: string, signal?: AbortSignal, fresh = false): Promise<Response | null> {
   const url = getEdgeKVProxyUrl(resource)
   if (!url) return null
+  // ISR and manual retries must never promote a read-through cache entry to
+  // a published revision. Older proxies may ignore the query, so check both.
+  if (fresh) {
+    if (url.origin !== 'https://guanyan.me' || process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' ||
+        process.env.BLOG_WORKERS_BUILD === '1' || resource === 'workoutRoutes') return null
+    url.searchParams.set('published', '1')
+  }
   // Bound only the proxy attempt. The workouts reader reuses its original
   // signal for the origin, so a slow KV must not exhaust that entire budget.
   const international = process.env.EDGEONE_INTERNATIONAL_HOME_CACHE === '1' && url.hostname === 'blog.guanyan.me'
@@ -32,7 +39,7 @@ export async function fetchEdgeKVProxy(resource: string, signal?: AbortSignal): 
   try {
     const response = await fetch(url, { cache: 'no-store', redirect: 'error', signal: attempt, headers: { accept: 'application/json' } })
     outcome = response.headers.get('x-edge-kv') || String(response.status)
-    if (response.ok) return response
+    if (response.ok && (!fresh || outcome === 'published')) return response
     await response.body?.cancel()
     return null
   } catch {

@@ -84,6 +84,8 @@ sync does the same after its conditional snapshot write. `EDGE_KV_REFRESH_SECRET
 is read only at runtime; if absent, notification is skipped. Redirects, timeouts,
 and HTTP failures are logged without changing the already successful snapshot.
 
+For mainland publication, deploy the [receiving endpoint](../../docs/edgeone-kv.md#mainland-publication) first. Rebuild and deploy `reader.cjs`, then provision `MAINLAND_PUBLICATION_SECRET` in both `say.env` and `posts.env`. Each service uses its own systemd state directory. A stable snapshot matching the confirmed origin is delivered even on the first idle cycle. Preserve the `mainland-*.json` files, which contain the last version and any pending public snapshot. Failed deliveries retry on later confirmed cycles. A 409 stops that delivery, so inspect clock skew or another writer before continuing. A newer complete snapshot supersedes a pending one.
+
 The publisher notices article changes, commits and pushes them to `main`.
 EdgeOne must use this repository's `main` branch and must not force
 `CONTENT_SOURCE=notion` or `GALLERY_CONTENT_SOURCE=notion`. Its build and deployment are separate from Git

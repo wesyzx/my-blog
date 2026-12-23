@@ -1,3 +1,4 @@
+import { publishMainland } from '../../../ops/obsidian-publisher/mainland-publication.mjs'
 import { buildRoutesSnapshot, buildSnapshot } from './domain.js'
 
 const UPSERT_SQL = `
@@ -168,7 +169,8 @@ async function loadActivities(db) {
     ORDER BY started_at DESC
     LIMIT 10000
   `).all()
-  return result.results || []
+  if (result.success === false || !Array.isArray(result.results)) throw new Error('Workout query failed')
+  return result.results
 }
 
 export async function createAndStoreSnapshot(env, now = new Date()) {
@@ -184,10 +186,24 @@ export async function createAndStoreSnapshot(env, now = new Date()) {
     },
     customMetadata: { lastUpdated: snapshot.lastUpdated, schemaVersion: String(snapshot.schemaVersion) },
   }
-  await env.SNAPSHOTS.put(env.SNAPSHOT_KEY || 'v1/workouts.json', body, metadata)
-  await env.SNAPSHOTS.put(env.ROUTES_SNAPSHOT_KEY || 'v1/routes.json', routesBody, {
+  const stored = await env.SNAPSHOTS.put(env.SNAPSHOT_KEY || 'v1/workouts.json', body, metadata)
+  const routesStored = await env.SNAPSHOTS.put(env.ROUTES_SNAPSHOT_KEY || 'v1/routes.json', routesBody, {
     ...metadata,
     customMetadata: { lastUpdated: routesSnapshot.lastUpdated, schemaVersion: String(routesSnapshot.schemaVersion) },
   })
+  if (stored && routesStored && env.MAINLAND_PUBLICATION_SECRET?.trim() && now.getTime() > 0) {
+    try {
+      // The public activity list can also contain polylines. Keep both route sources local.
+      const activities = snapshot.activities.map(activity => {
+        const metrics = { ...activity }
+        delete metrics.route
+        return metrics
+      })
+      const result = await publishMainland('workouts', { ...snapshot, activities }, now.getTime(), { env })
+      if (!result.ok) console.warn('Mainland workout publication unconfirmed')
+    } catch {
+      console.warn('Mainland workout publication failed')
+    }
+  }
   return { ...snapshot, routes: routesSnapshot.routes }
 }

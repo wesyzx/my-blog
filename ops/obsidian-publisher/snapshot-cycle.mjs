@@ -1,10 +1,11 @@
+import { syncMainland } from './mainland-cycle.mjs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 const STABILITY_MS = 90_000
 
 export async function advanceSnapshot(snapshot, staging, {
   url, token, stateDir, now = Date.now(), transport = fetch, allowInitialEmpty = true,
-  onPublished, waitUntil,
+  onPublished, waitUntil, mainland,
 }, { snapshotPath, mediaPath, parseSnapshot, mediaIds }) {
   const endpoint = new URL(url)
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || !token || !stateDir) {
@@ -32,7 +33,10 @@ export async function advanceSnapshot(snapshot, staging, {
   } else if (current.status !== 404) {
     throw new Error('Cloudflare snapshot is unavailable')
   }
-  if (active?.revision === snapshot.revision) return 'idle'
+  if (active?.revision === snapshot.revision) {
+    if (mainland) await syncMainland(active, stateDir, now, mainland)
+    return 'idle'
+  }
   if (!active && !snapshot.entries.length && !allowInitialEmpty) {
     throw new Error('Refusing to initialize an empty publication without approval')
   }
@@ -68,5 +72,6 @@ export async function advanceSnapshot(snapshot, staging, {
     if (typeof waitUntil === 'function') waitUntil(notification)
     else await notification
   }
+  if (mainland) await syncMainland(snapshot, stateDir, now, mainland)
   return 'published'
 }

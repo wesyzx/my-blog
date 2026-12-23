@@ -63,6 +63,7 @@ async function main() {
         url: process.env.SAY_PUBLISH_URL,
         token: process.env.SAY_PUBLISH_TOKEN,
         stateDir: process.env.STATE_DIRECTORY,
+        mainland: { resource: 'say' },
         onPublished: () => notifyInternational(['say']),
       })
       console.log(JSON.stringify({ phase, count: snapshot.entries.length, revision: snapshot.revision, counters }))
@@ -76,6 +77,7 @@ async function main() {
         token: process.env.POSTS_PUBLISH_TOKEN,
         stateDir: process.env.STATE_DIRECTORY,
         allowInitialEmpty: process.env.POSTS_ALLOW_EMPTY_INITIAL === '1',
+        mainland: { resource: 'posts' },
         onPublished: () => notifyInternational(['posts']),
       }, {
         snapshotPath: POSTS_SNAPSHOT_PATH, mediaPath: POSTS_MEDIA_PATH,

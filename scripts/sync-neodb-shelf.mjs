@@ -1,3 +1,4 @@
+import { publishMainland } from '../ops/obsidian-publisher/mainland-publication.mjs'
 import { createHash } from 'node:crypto'
 import { notifyInternational } from '../ops/obsidian-publisher/revalidate-international.mjs'
 import fs from 'node:fs/promises'
@@ -363,6 +364,21 @@ async function putSnapshot(endpoint, snapshot, active, config) {
   })
 }
 
+async function syncMainlandShelf(endpoint, config, revision, confirmed) {
+  if (!process.env.MAINLAND_PUBLICATION_SECRET?.trim()) return
+  try {
+    const active = confirmed ?? await readActiveSnapshot(endpoint, config)
+    const version = Date.parse(active?.syncedAt)
+    if (active?.revision === revision && sha256Hex(JSON.stringify(active.items)) === revision &&
+        Number.isSafeInteger(version) && version > 0) {
+      if ((await publishMainland('media', active, version, { env: process.env })).ok) return
+    }
+  } catch {
+    // Never log transport errors or upstream response bodies.
+  }
+  console.warn('书架大陆同步未确认，将在下次同步时重试')
+}
+
 /**
  * 把一次同步结果发布成 Worker 上的活动快照。修订号没变时整体跳过，
  * 条件写入失败（412）只在他人已经写入同一修订号时结束，否则重试一次。
@@ -396,6 +412,7 @@ export async function publishShelf(payload, config = options) {
   let active = await readActiveSnapshot(endpoint, config)
   if (active?.revision === revision) {
     console.log(`书架快照未变化（${revision.slice(0, 12)}），跳过发布`)
+    await syncMainlandShelf(endpoint, config, revision, active)
     return { published: false, revision }
   }
 
@@ -418,6 +435,7 @@ export async function publishShelf(payload, config = options) {
     active = await readActiveSnapshot(endpoint, config)
     if (active?.revision === revision) {
       console.log(`书架快照已由另一端写入（${revision.slice(0, 12)}），跳过发布`)
+      await syncMainlandShelf(endpoint, config, revision, active)
       return { published: false, revision }
     }
     response = await putSnapshot(endpoint, snapshot, active, config)
@@ -425,6 +443,7 @@ export async function publishShelf(payload, config = options) {
   if (!response.ok) throw new Error(`书架快照发布失败 HTTP ${response.status}`)
   console.log(`书架快照已发布：${items.length} 条，修订 ${revision.slice(0, 12)} -> ${endpoint}`)
   await notifyInternational(['media'])
+  await syncMainlandShelf(endpoint, config, revision, null)
   return { published: true, revision }
 }
 
@@ -454,7 +473,14 @@ async function downloadCover(item, index, total) {
 }
 
 async function main() {
+  const mainland = options.publish && process.env.MAINLAND_PUBLICATION_SECRET?.trim()
+  if (mainland && (options.includeHidden || options.subjects.length || options.limit || !options.replace)) {
+    throw new Error('大陆同步仅支持 --replace 全量公开书架')
+  }
   const { entries, hidden } = options.subjects.length ? await collectSubjects() : await collectShelf()
+  if (mainland && entries.some(({ mark }) => mark.visibility !== 0 && mark.visibility !== '0')) {
+    throw new Error('无法确认 NeoDB 条目公开状态，停止发布')
+  }
   if (!entries.length) throw new Error('没有取到任何 NeoDB 条目（书架为空，或全部标记为非公开；可加 --include-hidden 试试）')
   if (hidden) console.log(`已跳过 ${hidden} 条非公开标记（需要的话加 --include-hidden）`)
 

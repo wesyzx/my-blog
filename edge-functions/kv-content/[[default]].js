@@ -43,6 +43,9 @@ async function fetchSnapshot(route) {
     void response.body?.cancel().catch(() => {})
     throw new Error('upstream_unavailable')
   }
+  return readBody(response)
+}
+async function readBody(response) {
   // Enforce the same limit on decoded bytes even for compressed or chunked data.
   const reader = response.body.getReader()
   const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -53,7 +56,7 @@ async function fetchSnapshot(route) {
       const { done, value } = await reader.read()
       if (done) break
       length += value.byteLength
-      if (length > MAX_BYTES) throw new Error('snapshot_too_large')
+      if (length > MAX_BYTES) throw new RangeError('snapshot_too_large')
       body += decoder.decode(value, { stream: true })
     }
     body += decoder.decode()
@@ -87,12 +90,63 @@ async function refreshOnMiss(kv, route) {
   return task
 }
 
+// Per-isolate serialization only. KV get/put is not a distributed CAS.
+const writes = new Map()
+function publication(raw, name) {
+  const value = JSON.parse(raw)
+  if (value?.resource !== name || !Number.isSafeInteger(value.version) || value.version <= 0 ||
+      !value.snapshot || typeof value.snapshot !== 'object' || Array.isArray(value.snapshot)) throw new Error()
+  return value
+}
+async function putPublication(context, name, key) {
+  const secret = context.env?.MAINLAND_PUBLICATION_SECRET
+  if (typeof secret !== 'string' || !secret.trim()) return json({ ok: false }, 404)
+  const request = context.request
+  const signature = request.headers.get('x-publication-signature')
+  if (!signature || !/^[a-f0-9]{64}$/.test(signature)) return json({ ok: false }, 401)
+  if (Number(request.headers.get('content-length')) >= MAX_BYTES) return json({ ok: false }, 413)
+  let raw, version
+  try {
+    raw = await readBody(request)
+    const encoder = new TextEncoder()
+    const bytes = encoder.encode(raw)
+    if (bytes.length >= MAX_BYTES) return json({ ok: false }, 413)
+    const hmac = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
+    const mac = Uint8Array.from(signature.match(/../g), pair => parseInt(pair, 16))
+    if (!await crypto.subtle.verify('HMAC', hmac, mac, bytes)) return json({ ok: false }, 401)
+    version = publication(raw, name).version
+  } catch (error) { return json({ ok: false }, error instanceof RangeError ? 413 : 400) }
+
+  const kv = binding(context)
+  if (!kv) return json({ ok: false }, 503)
+  const task = (writes.get(key) || Promise.resolve()).then(async () => {
+    try {
+      const current = await kv.get(key)
+      if (current != null) {
+        const previous = publication(current, name)
+        if (previous.version > version || (previous.version === version && current !== raw)) return json({ ok: false }, 409)
+        if (previous.version === version) return json({ ok: true, version })
+      }
+      await kv.put(key, raw)
+      if (await kv.get(key) !== raw) return json({ ok: false }, 503)
+      return json({ ok: true, version })
+    } catch { return json({ ok: false }, 503) }
+  })
+  writes.set(key, task)
+  try { return await task } finally { if (writes.get(key) === task) writes.delete(key) }
+}
+
 export default async function onRequest(context) {
   const url = new URL(context.request.url)
   const international = url.hostname === 'blog.guanyan.me'
   const requested = url.pathname.split('/').filter(Boolean).at(-1)
   const name = ALIASES[requested] || requested
   const route = ROUTES[name]
+  const mainland = url.origin === 'https://guanyan.me' && Object.hasOwn(ROUTES, name) && name !== 'workoutRoutes'
+  const publishedKey = 'published/' + name
+  if (context.request.method === 'PUT' && mainland && url.pathname === '/kv-content/' + name) {
+    return putPublication(context, name, publishedKey)
+  }
   if (!Object.hasOwn(ROUTES, name) || !route || !['GET', 'POST'].includes(context.request.method)) return json({ error: 'not_found' }, 404)
   if (context.request.method === 'POST') {
     // A missing secret disables refresh without revealing whether KV is bound.
@@ -113,6 +167,18 @@ export default async function onRequest(context) {
       if (!await storeSnapshot(kv, route.key, body, generation)) throw new Error('not_stored')
       return json({ ok: true, resource: name, key: route.key })
     } catch { return json({ error: 'refresh_failed' }, 502) }
+  }
+
+  if (mainland && url.pathname.startsWith('/kv-content/')) {
+    const disabled = context.env?.MAINLAND_PUBLICATION_DISABLED === '1'
+    try {
+      const raw = disabled ? null : await kv.get(publishedKey)
+      if (raw != null) return snapshotResponse(JSON.stringify(publication(raw, name).snapshot), 'published')
+      // A fresh reader performs its own origin fallback. Avoid a duplicate
+      // request and never treat a five-minute cache entry as a publication.
+      if (url.searchParams.get('published') === '1') return json({ error: 'not_published' }, 404)
+      if (disabled) return snapshotResponse(await fetchSnapshot(route), 'bypass')
+    } catch { return json({ error: 'publication_unavailable' }, 503) }
   }
 
   try {

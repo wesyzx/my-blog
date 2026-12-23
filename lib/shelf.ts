@@ -77,7 +77,7 @@ export const getShelfData = cache(async (fresh = false): Promise<ShelfData> => {
   const origin = getShelfOrigin()
   if (!origin) return bundled
   try {
-    const proxy = fresh ? null : await fetchEdgeKVProxy('media')
+    const proxy = await fetchEdgeKVProxy('media', undefined, fresh)
     if (proxy) {
       try {
         const snapshot = parseShelfSnapshot(await proxy.json())

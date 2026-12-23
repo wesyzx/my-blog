@@ -60,7 +60,7 @@ export const getAllPosts = cache(async (fresh = false): Promise<Post[] | null> =
   const origin = getPostsOrigin()
   if (!origin) return null
   try {
-    const proxy = fresh ? null : await fetchEdgeKVProxy('posts')
+    const proxy = await fetchEdgeKVProxy('posts', undefined, fresh)
     if (proxy) {
       try {
         const snapshot = parsePostsSnapshot(await proxy.json())

@@ -77,7 +77,7 @@ function snapshotReader<T>(getUrl: () => URL | null, normalize: (payload: unknow
 
   return async (fresh = false): Promise<SnapshotResult<T>> => {
     const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
-    const proxy = fresh ? null : await fetchEdgeKVProxy(kvKey === EDGE_KV_KEYS.workoutRoutes ? 'workoutRoutes' : 'workouts', signal)
+    const proxy = await fetchEdgeKVProxy(kvKey === EDGE_KV_KEYS.workoutRoutes ? 'workoutRoutes' : 'workouts', signal, fresh)
     if (proxy) {
       try {
         const data = normalize(await proxy.json())

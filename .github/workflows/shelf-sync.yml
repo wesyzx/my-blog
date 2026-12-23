@@ -6,7 +6,7 @@ on:
     - cron: '15 5,11,17,23 * * *'
   workflow_dispatch:
 
-# 书架同步只写 Cloudflare 上的快照，不再提交仓库，因此不需要写权限，
+# 书架同步发布公开快照，不再提交仓库，因此不需要写权限，
 # 也不会因为内容变化触发 EdgeOne 构建。
 permissions:
   contents: read
@@ -25,6 +25,7 @@ jobs:
           node-version: 22
       - name: Sync NeoDB shelf
         env:
+          MAINLAND_PUBLICATION_SECRET: ${{ secrets.MAINLAND_PUBLICATION_SECRET }}
           NEODB_TOKEN: ${{ secrets.NEODB_TOKEN }}
           MEDIA_PUBLISH_URL: ${{ vars.MEDIA_PUBLISH_URL || vars.SHELF_PUBLISH_URL || 'https://media.215320.xyz' }}
           SHELF_PUBLISH_URL: ${{ vars.MEDIA_PUBLISH_URL || vars.SHELF_PUBLISH_URL || 'https://media.215320.xyz' }}

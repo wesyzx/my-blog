@@ -58,6 +58,61 @@ function serverModule(name, dependencies, globals = {}) {
   return exports
 }
 
+test('say retries transient origin failures once and respects authoritative responses', async () => {
+  const contract = await import('../lib/say-contract.mjs')
+  const snapshot = { version: 1, complete: true, revision: 'a'.repeat(64), entries: [] }
+  const budgets = []
+  let first, proxyCalls = 0
+  const { getSayData } = serverModule('say', {
+    react: { cache: fn => fn }, './say-display': {}, './say-contract.mjs': contract,
+    './edgeone-kv': { fetchEdgeKVProxy: async (_, __, fresh) => { if (!fresh) proxyCalls++; return null } },
+    '@/lib/fetch-upstream': { fetchUpstream: async () => budgets.length === 1 ? first() : Response.json(snapshot) },
+  }, {
+    process: { env: { NODE_ENV: 'production' } },
+    AbortSignal: { timeout(ms) { budgets.push(ms); return AbortSignal.timeout(ms) } },
+  })
+  for (first of [() => { throw Error('timeout') }, () => new Response('{'), () => new Response(null, { status: 503 })]) {
+    budgets.length = 0
+    assert.deepEqual(await getSayData(true), { entries: [] })
+    assert.deepEqual(budgets, [3000, 1500])
+  }
+  assert.equal(proxyCalls, 0)
+  for (first of [() => Response.json({}), () => new Response(null, { status: 404 }),
+    () => new Response(null, { status: 503, headers: { 'Retry-After': '30' } })]) {
+    budgets.length = 0
+    assert.equal(await getSayData(), null)
+    assert.deepEqual(budgets, [3000])
+  }
+  assert.equal(proxyCalls, 3)
+})
+
+test('mainland ISR accepts published say data offline, including withdrawal, but rejects ordinary KV', async () => {
+  const contract = await import('../lib/say-contract.mjs')
+  const env = { NODE_ENV: 'production', EDGE_KV_PROXY_URL: 'https://guanyan.me/kv-content' }
+  const entry = { id: 'one', date: '2026-12-01', title: '', parts: [{ text: '公开说说' }] }
+  let entries = [entry], marker = 'published', upstream = 0, reads = 0
+  const kv = serverModule('edgeone-kv', {}, { process: { env }, fetch: async url => {
+    reads++
+    assert.equal(url.href, 'https://guanyan.me/kv-content/say?published=1')
+    return Response.json({ version: 1, complete: true, revision: 'a'.repeat(64), entries }, { headers: { 'x-edge-kv': marker } })
+  } })
+  const { getSayData } = serverModule('say', {
+    react: { cache: fn => fn }, './say-display': {}, './say-contract.mjs': contract,
+    './edgeone-kv': kv, '@/lib/fetch-upstream': { fetchUpstream: async () => { upstream++; throw Error('offline') } },
+  }, { process: { env } })
+  assert.deepEqual(await getSayData(true), { entries: [entry] })
+  entries = []
+  assert.deepEqual(await getSayData(true), { entries: [] })
+  assert.equal(upstream, 0)
+  entries = [entry]
+  marker = 'hit'
+  assert.equal(await getSayData(true), null)
+  assert.equal(upstream, 2)
+  env.EDGEONE_INTERNATIONAL_HOME_CACHE = '1'
+  assert.equal(await getSayData(true), null)
+  assert.equal(reads, 3)
+})
+
 test('KV timeout leaves workouts origin usable and fresh reads never replace ordinary data', async () => {
   const budgets = []
   const signals = { timeout(ms) {

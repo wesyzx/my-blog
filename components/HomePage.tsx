@@ -2,6 +2,7 @@ import { homeReader } from '@/lib/home-reader'
 import Image from 'next/image'
 import Link from 'next/link'
 import ArchiveHeatmap from '@/components/ArchiveHeatmap'
+import HomeRecovery from '@/components/HomeRecovery'
 import { formatGalleryDate, itemDateKey } from '@/lib/format'
 import { getAllPosts, getPostsOrigin } from '@/lib/posts'
 import { getAllGalleryItemsWithStatus } from '@/lib/gallery'
@@ -56,6 +57,8 @@ async function HomeContent({ fresh = false, apexCache = false }: HomePageOptions
   const galleryOk = galleryResult.ok
   const shelfOk = getShelfOrigin() === null || isLiveShelf(shelf)
   const workoutsOk = workouts.ok
+  const complete = postsOk && sayOk && galleryOk
+  if (!complete) console.warn(JSON.stringify({ event: 'home_incomplete', postsOk, sayOk, galleryOk, fresh }))
   if (!postsOk && !sayOk && !galleryOk && !shelfOk && !workoutsOk) {
     return <main className="home-degraded" role="alert"><h1>首页暂时无法更新</h1><p>公开内容源暂时不可用，本页没有复用可能已撤稿的旧内容。</p><p><RetryLink /></p></main>
   }
@@ -82,9 +85,9 @@ async function HomeContent({ fresh = false, apexCache = false }: HomePageOptions
   })
   const shelfItems = [...featuredShelfItems, ...shelf.items.filter((item) => item.kind !== 'music' && !featuredShelfItems.includes(item))].slice(0, 3)
   return <>
-    <div className="home-masthead"><ArchiveHeatmap updates={visibleUpdates} variant="home" /></div>
+    {complete ? <div className="home-masthead"><ArchiveHeatmap updates={visibleUpdates} variant="home" /></div> : <HomeRecovery />}
     {!postsOk ? <Section id="posts-title" title="博文" href="/posts"><Unavailable label="博文" /></Section> : posts && posts.length > 0 && <Section id="posts-title" title="博文" href="/posts"><div className="home-posts">{posts.slice(0, 3).map((post) => <article key={post.slug}><time dateTime={post.date}>{dateLabel(post.date)}</time><h3><Link href={`/posts/${encodeURIComponent(post.slug)}`}>{post.title}</Link></h3>{post.excerpt && <p>{post.excerpt}</p>}</article>)}</div></Section>}
-    {!sayOk ? <Section id="say-title" title="说说" href="/say"><Unavailable label="说说" /></Section> : <Section id="say-title" title="说说" href="/say"><div className="home-say">
+    {sayOk && <Section id="say-title" title="说说" href="/say"><div className="home-say">
       {featuredSay}
       {olderSay.length > 0 && <div className="home-say-list">{olderSay}</div>}
       {!featuredSay && <p className="empty-state">暂时还没有公开说说。</p>}

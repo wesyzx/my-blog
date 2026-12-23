@@ -22,7 +22,7 @@ export function getSayOrigin() {
 }
 
 export const getSayData = cache(async (fresh = false) => {
-  const proxy = fresh ? null : await fetchEdgeKVProxy('say')
+  const proxy = await fetchEdgeKVProxy('say', undefined, fresh)
   if (proxy) {
     try {
       const snapshot = parseSaySnapshot(await proxy.json())
@@ -31,15 +31,23 @@ export const getSayData = cache(async (fresh = false) => {
   }
   const origin = getSayOrigin()
   if (!origin) return null
-  try {
-    const response = await fetchUpstream(new URL(SAY_SNAPSHOT_PATH, origin), {
-      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(3_000),
-    }, 'say')
-    if (!response.ok) return null
-    const snapshot = parseSaySnapshot(await response.json())
-    if (!snapshot) return null
-    return { entries: snapshot.entries }
-  } catch {
-    return null
+  // Retry transient origin failures once, without falling back to withdrawn content.
+  for (const timeout of [3_000, 1_500]) {
+    try {
+      const response = await fetchUpstream(new URL(SAY_SNAPSHOT_PATH, origin), {
+        cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(timeout),
+      }, 'say')
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => {})
+        if ([408, 500, 502, 503, 504].includes(response.status) && !response.headers.has('retry-after')) continue
+        return null
+      }
+      const snapshot = parseSaySnapshot(await response.json())
+      return snapshot ? { entries: snapshot.entries } : null
+    } catch {
+      // A timeout or interrupted body can occur even after receiving headers.
+      continue
+    }
   }
+  return null
 })

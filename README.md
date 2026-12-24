@@ -85,7 +85,7 @@ Cloudflare 侧的服务域名和职责如下：
 
 `cloudflare/shelf/` 的目录名是历史遗留名称，但当前 Worker 名称、域名和 R2 已按媒体服务运行；不要根据目录名重新创建旧的 shelf 存储资源。
 
-`test/vinex` 是 Cloudflare Vinext 对照分支，部署到 `blog.215320.xyz`。它用于验证 Cloudflare Workers 运行时，不是主站生产入口。
+`dev` 自动部署至 Cloudflare Vinext（`blog.215320.xyz`），用于验证布局、新功能及 Workers。验证通过后再将同一版本推送到 `staging`，由 EO 国际站（`blog.guanyan.me`）构建并实测。已有功能修复优先从 `staging` 验证。确认通过后才合入 `main`，由 EO 国内站（`guanyan.me`）发布。各阶段之间不自动合并。
 
 ## 本地开发
 
@@ -264,10 +264,11 @@ NEODB_TOKEN=... npm run shelf:sync:neodb
 
 ## 自动化部署
 
-仓库包含三个 GitHub Actions 工作流：
+仓库的 GitHub Actions 工作流包括以下任务。
 
 - `cloudflare-media.yml`：`main` 变更媒体 Worker 相关目录时部署 `blog-meida`。
-- `cloudflare-vinext.yml`：推送 `test/vinex` 后使用 Vinext 构建并部署 `blog-vinext`。
+- `cloudflare-vinext.yml`：推送 `dev` 后使用 Vinext 构建并部署 `blog-vinext`。
+- `mainland-check.yml` 定期对比四类内容的源站快照和国内已发布副本。
 - `shelf-sync.yml`：定时从 NeoDB 同步书影音并发布快照。
 
 主站 `guanyan.me` 由 EdgeOne 的 Git 集成从 `main` 构建。动态内容发布由 ECS 上的 systemd timer 和 Cloudflare Worker 完成，Mac 是否开机不影响已经部署的发布任务；使用 Obsidian 时仍需等待 LiveSync 上传完成。

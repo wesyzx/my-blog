@@ -27,11 +27,11 @@ Node runtime 的 `app/thumbs/[...key]/route.ts` 与 Pages Blob。媒体快照更
 
 ## 自动部署
 
-EdgeOne 大陆继续从 GitHub `main` 部署。`test/eo-international` 用作 EdgeOne 国际版的对照分支。
-Cloudflare Vinext 由 `.github/workflows/cloudflare-vinext.yml` 从 `test/vinex` 部署，
+EdgeOne 大陆继续从 GitHub `main` 部署。`staging` 用于 EdgeOne 国际站预发布验证。
+Cloudflare Vinext 由 `.github/workflows/cloudflare-vinext.yml` 从 `dev` 部署，
 推送到该分支会自动触发，也可在 Actions 中选择该分支手动运行。该工作流使用
 GitHub secrets `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`。
-做环境对照时，将两个测试分支快进到 `main` 的同一个提交再构建。
+新功能从 `dev` 开始，验证后再推进到 `staging`，国际站验收后才推进到 `main`。已有功能修复优先在 `staging` 验证。
 
 R2 改名迁移已完成，旧桶和一次性迁移工作流均已清理；后续只维护 `blog-media`。
 

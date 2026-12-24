@@ -216,7 +216,9 @@ async function serveSnapshot(request, env, key = env.SNAPSHOT_KEY || 'v1/workout
   const headers = new Headers(publicHeaders(env))
   object.writeHttpMetadata(headers)
   headers.set('etag', object.httpEtag)
-  headers.set('cache-control', 'public, max-age=300, s-maxage=21600, stale-while-revalidate=86400')
+  headers.set('cache-control', key === (env.ROUTES_SNAPSHOT_KEY || 'v1/routes.json')
+    ? 'public, max-age=300, s-maxage=21600, stale-while-revalidate=86400'
+    : 'public, max-age=0, s-maxage=30, must-revalidate')
   if (request.headers.get('if-none-match') === object.httpEtag) return new Response(null, { status: 304, headers })
   return new Response(request.method === 'HEAD' ? null : object.body, { status: 200, headers })
 }

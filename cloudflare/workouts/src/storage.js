@@ -252,28 +252,33 @@ async function sendSnapshot(env, snapshot, phase) {
 async function publishedVersion() {
   const response = await fetch('https://guanyan.me/kv-content/workouts?published=1', {
     cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000),
+    headers: { Accept: 'application/json' },
   })
   if (response.status === 404 && (await response.json())?.error === 'not_published') return 0
   if (response.status !== 200 || response.headers.get('x-edge-kv') !== 'published') {
-    throw new Error('Publication unavailable')
+    throw Object.assign(new Error('Publication unavailable'), { status: response.status })
   }
   return snapshotVersion(await response.json())
 }
 
 export async function retryMainlandPublication(env) {
   if (!env.MAINLAND_PUBLICATION_SECRET?.trim()) return
+  let stage = 'published_read'
   try {
     const published = await publishedVersion()
+    stage = 'r2_head'
     const key = env.SNAPSHOT_KEY || 'v1/workouts.json'
     // Skip downloading polylines on the common, already-current path.
     const head = await env.SNAPSHOTS.head(key)
     if (!head || Date.parse(head.customMetadata?.lastUpdated) <= published) return
+    stage = 'r2_get'
     const object = await env.SNAPSHOTS.get(key)
     if (!object) return
     const snapshot = await object.json()
     if (snapshotVersion(snapshot) <= published) return
     await sendSnapshot(env, snapshot, 'retry')
-  } catch {
-    console.warn('Mainland workouts', 'retry', 'comparison_failed')
+  } catch (error) {
+    const kind = ['TypeError', 'SyntaxError', 'TimeoutError', 'AbortError'].includes(error?.name) ? error.name : 'invalid_response'
+    console.warn('Mainland workouts', 'retry', stage, kind, Number(error?.status) || 0)
   }
 }

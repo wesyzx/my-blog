@@ -40,7 +40,7 @@ test('serves the public snapshot with cache and CORS headers', async () => {
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('etag'), '"test-etag"')
   assert.equal(response.headers.get('access-control-allow-origin'), 'https://guanyan.me')
-  assert.match(response.headers.get('cache-control'), /s-maxage=21600/)
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=0, s-maxage=30, must-revalidate')
   assert.deepEqual(await response.json(), JSON.parse(SNAPSHOT))
 })
 

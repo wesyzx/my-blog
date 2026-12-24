@@ -1,0 +1,25 @@
+name: mainland-check
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '9,39 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: mainland-check
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/check-mainland.mjs --repair
+        env:
+          MAINLAND_PUBLICATION_SECRET: ${{ secrets.MAINLAND_PUBLICATION_SECRET }}

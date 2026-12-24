@@ -36,9 +36,9 @@ function bypass({ response }) {
   }
 }
 
-for (const [host, flag, ttl] of [
-  ['guanyan.me', 'EDGEONE_MAINLAND_PAGE_CACHE', 60],
-  ['blog.guanyan.me', 'EDGEONE_INTERNATIONAL_HOME_CACHE', 15],
+for (const [host, flag, directive] of [
+  ['guanyan.me', 'EDGEONE_MAINLAND_PAGE_CACHE', 'public, s-maxage=60, stale-while-revalidate=60, durable'],
+  ['blog.guanyan.me', 'EDGEONE_INTERNATIONAL_HOME_CACHE', 'public, s-maxage=15, must-revalidate, durable'],
 ]) {
   test(host + ' rewrites only anonymous homepage HTML when explicitly enabled', t => {
     t.after(() => { delete env[flag]; delete env.BLOG_WORKERS_BUILD })
@@ -48,7 +48,7 @@ for (const [host, flag, ttl] of [
     assert.equal(matched, true)
     assert.equal(response.headers.get('x-middleware-rewrite'), 'https://' + host + '/home-public')
     assert.equal(response.headers.get('x-blog-route'), 'home-isr')
-    assert.ok(response.headers.get('eo-cdn-cache-control').includes('s-maxage=' + ttl + ','))
+    assert.equal(response.headers.get('eo-cdn-cache-control'), directive)
     bypass(probe(host === 'guanyan.me' ? 'blog.guanyan.me' : 'guanyan.me'))
     bypass(probe('preview.example'))
     for (const path of ['/home-public', '/posts', '/posts/one', '/posts/media/hash', '/say/id', '/say/media/hash',

@@ -47,7 +47,7 @@ export function proxy(request: NextRequest) {
   target.pathname = '/home-public'
   const response = NextResponse.rewrite(target)
   response.headers.set('EO-CDN-Cache-Control', mainland
-    ? 'public, s-maxage=60, stale-while-revalidate=300, durable'
+    ? 'public, s-maxage=60, stale-while-revalidate=60, durable'
     : 'public, s-maxage=15, must-revalidate, durable')
   // Identifies the selected route. Only the CDN can report a cache hit.
   response.headers.set('X-Blog-Route', 'home-isr')

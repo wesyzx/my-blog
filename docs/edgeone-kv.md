@@ -40,11 +40,23 @@ receives the runtime secret. No Git push hook is involved.
 
 The mainland and international projects opt into the same `/home-public` implementation in separate builds. The mainland project uses `EDGEONE_MAINLAND_PAGE_CACHE=1`, the international project uses `EDGEONE_INTERNATIONAL_HOME_CACHE=1`. Set only the matching flag before the build. Both default to off. The Vinext build excludes the proxy and this route. A change to either flag requires a rebuild.
 
-Only anonymous HTML GET requests to `/` on the matching host qualify. Queries (including `home_retry` and `_rsc`), cookies, credentials, ranges, prefetches, Flight requests, server actions and explicit cache bypasses keep the dynamic route. The proxy does not match articles, media or APIs. Both homepages regenerate on the Next 60s interval. The mainland EO directive permits 60s fresh and 300s stale during refresh. The international EO directive requests 15s fresh and mandatory revalidation. The international refresh hook and mainland publication endpoint operate independently. Next invalidation does not purge independent CDN copies. Check the public homepage after edits and withdrawals, and purge the homepage on EO when immediate removal is required.
+Only anonymous HTML GET requests to `/` on the matching host qualify. Queries (including `home_retry` and `_rsc`), cookies, credentials, ranges, prefetches, Flight requests, server actions and explicit cache bypasses keep the dynamic route. The proxy does not match articles, media or APIs. Both homepages regenerate on the Next 60s interval. Mainland Next and EO allow 60s fresh and 60s stale during refresh (Next expireTime 120s). The international EO directive requests 15s fresh and mandatory revalidation. The international refresh hook and mainland publication endpoint operate independently. Next invalidation does not purge independent CDN copies. Check the public homepage after edits and withdrawals, and purge the homepage on EO when immediate removal is required.
+
+On `guanyan.me` with `EDGEONE_MAINLAND_PAGE_CACHE=1`, successful workout API responses use these browser and shared cache lifetimes. Errors use `no-store`.
+
+| Path | Browser | Shared |
+| --- | ---: | ---: |
+| `/api/workouts/workouts.json` | 0s | 30s |
+| `/api/workouts/routes.json` | 60s | 300s |
+
+The same mainland build gives `/favicon.ico`, `/icon.png` and `/apple-icon.png` a browser lifetime of 7 days (604800s) on `guanyan.me`. Next appends a content hash to each icon URL in the HTML.
 
 Use `npm run build --ignore-scripts` with the intended flag, then `node test/smoke-home-cache.mjs mainland` (or `international` or `off`) to check the local standalone output. Compare two ordinary GETs with `Accept: text/html` after deployment. `X-Blog-Route: home-isr` identifies routing, `X-Nextjs-Cache` describes the Next cache and `EO-Cache-Status` describes edge hits. Verify that the edge preserves query parameters and skips stateful requests **before** cache lookup. If a bypass gets a cached HTML response, disable the flag, rebuild and purge `/`. Compare daily Cloud Functions GB-s and calls against the same traffic mix, including requests to media and APIs. A local hit cannot establish a billing reduction.
 
 ## Mainland publication
+
+The workouts Worker compares the published timestamp against R2 every five minutes. It reuses the original generation time and filters out route data. A separate `mainland-check` workflow compares the four published snapshots every 30 minutes. Run `node scripts/check-mainland.mjs` for a read-only check. The workflow can replay a newer workouts or media release using its original timestamp. It allows 89 seconds for propagation after acknowledgement. A mismatch for posts or say requires checking the ECS publisher state and delivery logs. Only that publisher assigns versions for those resources. Never re-date old snapshots.
+
 
 Configure `MY_BLOG_KV` on the mainland Edge Function and `EDGE_KV_PROXY_URL=https://guanyan.me/kv-content` in mainland Next. Deploy the receiving code first. Configure a separate `MAINLAND_PUBLICATION_SECRET` on the mainland Edge Function, mainland Next server and trusted publishing jobs only. Keep the international hook's credential separate. Avoid simultaneous writers for the same resource. Keep publisher clocks synchronized and preserve the publisher state directory across upgrades.
 

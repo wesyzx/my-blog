@@ -40,6 +40,18 @@ try {
     const { headers, status, body } = await request('/')
     console.log(host, status, headers['x-blog-route'], headers['x-nextjs-cache'], headers['cache-control'], headers['eo-cdn-cache-control'])
     assert.equal(status, 200)
+    if (i === 0 && mode === 'mainland') {
+      const links = Array.from(body.matchAll(/<link [^>]*href="([^"]+)"/g), match => match[1])
+      for (const path of ['/favicon.ico', '/icon.png', '/apple-icon.png']) {
+        const url = links.find(link => link.startsWith(path + '?'))
+        assert.ok(url && url.length > path.length + 1, path)
+        const icon = await request(url)
+        assert.equal(icon.status, 200, url)
+        assert.equal(icon.headers['cache-control'], 'public, max-age=604800', url)
+        const preview = await request(url, { host: 'preview.example' })
+        assert.notEqual(preview.headers['cache-control'], 'public, max-age=604800', url)
+      }
+    }
     assert.match(body, /rel="canonical" href="https:\/\/guanyan.me\/?"/)
     assert.doesNotMatch(body, /name="robots" content="noindex|class="home-degraded"/)
     if (mode === 'off') {
@@ -49,7 +61,12 @@ try {
       assert.equal(headers['x-blog-route'], 'home-isr')
       if (i === 0 && headers['x-nextjs-cache'] === 'STALE') await delay(5500)
       assert.match(headers['x-nextjs-cache'], i === 0 ? /^(HIT|STALE|REVALIDATED)$/ : /^HIT$/)
-      assert.match(headers['eo-cdn-cache-control'], mode === 'mainland' ? /s-maxage=60,/ : /s-maxage=15,/)
+      assert.equal(headers['eo-cdn-cache-control'], mode === 'mainland'
+        ? 'public, s-maxage=60, stale-while-revalidate=60, durable'
+        : 'public, s-maxage=15, must-revalidate, durable')
+      if (mode === 'mainland') {
+        assert.match(headers['cache-control'], /s-maxage=60, stale-while-revalidate=60$/)
+      }
     }
   }
   for (const [path, extra] of [['/', { cookie: 'example=1' }], ['/?home_retry=1'], ['/', { rsc: '1' }],

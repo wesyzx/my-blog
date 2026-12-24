@@ -119,14 +119,21 @@ function snapshotReader<T>(getUrl: () => URL | null, normalize: (payload: unknow
 export const getWorkoutsData = snapshotReader(workoutsUrl, normalizeWorkoutsData, EDGE_KV_KEYS.workouts)
 export const getWorkoutRoutes = snapshotReader(routesUrl, normalizeRoutesData, EDGE_KV_KEYS.workoutRoutes)
 
-export function workoutSnapshotResponse<T>(result: SnapshotResult<T>) {
+export function workoutSnapshotResponse<T>(
+  result: SnapshotResult<T>,
+  request: Request,
+  resource: 'workouts' | 'routes',
+) {
   if (!result.ok) {
     return Response.json({ error: result.error }, {
       status: result.status,
       headers: { 'Cache-Control': 'no-store' },
     })
   }
-  return Response.json(result.data, {
-    headers: { 'Cache-Control': 'public, max-age=30, s-maxage=60' },
-  })
+  const mainland = process.env.EDGEONE_MAINLAND_PAGE_CACHE === '1' &&
+    process.env.BLOG_WORKERS_BUILD !== '1' && request.headers.get('host') === 'guanyan.me'
+  const cacheControl = mainland
+    ? { workouts: 'public, max-age=0, s-maxage=30', routes: 'public, max-age=60, s-maxage=300' }[resource]
+    : 'public, max-age=30, s-maxage=60'
+  return Response.json(result.data, { headers: { 'Cache-Control': cacheControl } })
 }

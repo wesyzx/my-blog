@@ -11,9 +11,14 @@ const nextConfig: NextConfig = {
     EDGEONE_INTERNATIONAL_HOME_CACHE: international ? '1' : '0',
   },
   // Bound the default year-long CDN stale window on the 60s ISR route.
-  ...(mainland || international ? { expireTime: mainland ? 360 : 60 } : {}),
+  ...(mainland || international ? { expireTime: mainland ? 120 : 60 } : {}),
   async headers() {
-    return [{
+    const iconHeaders = mainland ? ['/favicon.ico', '/icon.png', '/apple-icon.png'].map(source => ({
+      source,
+      has: [{ type: 'host' as const, value: 'guanyan\\.me' }],
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }],
+    })) : []
+    return [...iconHeaders, {
       source: '/publish-status.json',
       headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }],
     }, {

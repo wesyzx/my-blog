@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+
+// Node accepts redirect: 'error' even when the deployed Workers runtime rejects it.
+test('deployed runtime enables redirect rejection for both the publication POST and verification GET', () => {
+  const config = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'))
+  assert.ok(config.compatibility_flags.includes('fetch_redirect_error'))
+})
 import worker from '../src/index.js'
 import { createAndStoreSnapshot } from '../src/storage.js'
 

@@ -1,6 +1,6 @@
 import { normalizeActivity } from './domain.js'
 import { summarizeGpx } from './gpx.js'
-import { attachRoute, createAndStoreSnapshot, findActivityForRoute, getCursor, recordSync, upsertActivities } from './storage.js'
+import { attachRoute, createAndStoreSnapshot, findActivityForRoute, getCursor, recordSync, retryMainlandPublication, upsertActivities } from './storage.js'
 
 const MAX_INGEST_ACTIVITIES = 500
 const MAX_JSON_BYTES = 2_000_000
@@ -266,7 +266,11 @@ const worker = {
     }
   },
 
-  async scheduled(_controller, env, ctx) {
+  async scheduled(controller, env, ctx) {
+    if (controller.cron === '*/5 * * * *') {
+      ctx.waitUntil(retryMainlandPublication(env))
+      return
+    }
     ctx.waitUntil(syncSource(env).catch((error) => {
       console.error(JSON.stringify({
         message: 'Scheduled workout sync failed',

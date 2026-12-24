@@ -191,19 +191,89 @@ export async function createAndStoreSnapshot(env, now = new Date()) {
     ...metadata,
     customMetadata: { lastUpdated: routesSnapshot.lastUpdated, schemaVersion: String(routesSnapshot.schemaVersion) },
   })
-  if (stored && routesStored && env.MAINLAND_PUBLICATION_SECRET?.trim() && now.getTime() > 0) {
-    try {
-      // The public activity list can also contain polylines. Keep both route sources local.
-      const activities = snapshot.activities.map(activity => {
-        const metrics = { ...activity }
-        delete metrics.route
-        return metrics
-      })
-      const result = await publishMainland('workouts', { ...snapshot, activities }, now.getTime(), { env })
-      if (!result.ok) console.warn('Mainland workout publication unconfirmed')
-    } catch {
-      console.warn('Mainland workout publication failed')
-    }
+  if (stored && routesStored && env.MAINLAND_PUBLICATION_SECRET?.trim()) {
+    await sendSnapshot(env, snapshot, 'immediate')
   }
   return { ...snapshot, routes: routesSnapshot.routes }
+}
+
+function snapshotVersion(snapshot) {
+  const version = Date.parse(snapshot?.lastUpdated)
+  if (typeof snapshot?.lastUpdated !== 'string' || !(version > 0) ||
+      snapshot.schemaVersion !== 1 || !Array.isArray(snapshot.activities) ||
+      !Array.isArray(snapshot.heatmap) || !snapshot.summary ||
+      typeof snapshot.summary !== 'object' || Array.isArray(snapshot.summary)) {
+    throw new Error('Invalid workout snapshot')
+  }
+  return version
+}
+
+const activityFields = [
+  'id', 'type', 'startedAt', 'distanceMeters', 'durationSeconds', 'elevationGainMeters',
+  'flightsClimbed', 'stepsClimbed', 'pace', 'activeEnergyKcal', 'averageHeartRateBpm',
+  'maxHeartRateBpm', 'averageCadenceRpm',
+]
+
+const summaryFields = [
+  'year', 'totalActivities', 'totalDistanceMeters', 'totalDurationSeconds',
+  'totalElevationGainMeters', 'totalActiveEnergyKcal', 'activeEnergyActivityCount',
+]
+
+function publicMetrics(record, fields) {
+  const metrics = {}
+  for (const field of fields) {
+    const value = record[field]
+    if (typeof value === 'string' || Number.isFinite(value)) metrics[field] = value
+  }
+  return metrics
+}
+
+// Both delivery paths use the original generation time, including for empty withdrawals.
+async function sendSnapshot(env, snapshot, phase) {
+  try {
+    const version = snapshotVersion(snapshot)
+    const { schemaVersion, lastUpdated } = snapshot
+    const summary = Object.fromEntries(Object.entries(snapshot.summary).map(([year, totals]) => {
+      if (!/^\d{4}$/.test(year)) throw new Error('Invalid summary year')
+      return [year, publicMetrics(totals, summaryFields)]
+    }))
+    const heatmap = snapshot.heatmap.map(day => publicMetrics(day, ['date', 'activityCount', 'distanceMeters']))
+    const activities = snapshot.activities.map(activity => publicMetrics(activity, activityFields))
+    const payload = { schemaVersion, lastUpdated, summary, heatmap, activities }
+    const result = await publishMainland('workouts', payload, version, { env })
+    if (!result.ok && result.reason !== 'stale_version') {
+      console.warn('Mainland workouts', phase, result.reason, result.status ?? 0)
+    }
+  } catch {
+    console.warn('Mainland workouts', phase, 'invalid_snapshot')
+  }
+}
+
+async function publishedVersion() {
+  const response = await fetch('https://guanyan.me/kv-content/workouts?published=1', {
+    cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000),
+  })
+  if (response.status === 404 && (await response.json())?.error === 'not_published') return 0
+  if (response.status !== 200 || response.headers.get('x-edge-kv') !== 'published') {
+    throw new Error('Publication unavailable')
+  }
+  return snapshotVersion(await response.json())
+}
+
+export async function retryMainlandPublication(env) {
+  if (!env.MAINLAND_PUBLICATION_SECRET?.trim()) return
+  try {
+    const published = await publishedVersion()
+    const key = env.SNAPSHOT_KEY || 'v1/workouts.json'
+    // Skip downloading polylines on the common, already-current path.
+    const head = await env.SNAPSHOTS.head(key)
+    if (!head || Date.parse(head.customMetadata?.lastUpdated) <= published) return
+    const object = await env.SNAPSHOTS.get(key)
+    if (!object) return
+    const snapshot = await object.json()
+    if (snapshotVersion(snapshot) <= published) return
+    await sendSnapshot(env, snapshot, 'retry')
+  } catch {
+    console.warn('Mainland workouts', 'retry', 'comparison_failed')
+  }
 }

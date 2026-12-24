@@ -28,7 +28,7 @@ async function check(resource) {
   }
   const result = await publishMainland(resource, snapshot, version)
   if (!result.ok) throw Error([result.reason, result.status].join(' '))
-  for (const delay of [2000, 5000, 12000]) {
+  for (const delay of [2000, 5000, 12000, 25000, 45000]) {
     await new Promise(resolve => setTimeout(resolve, delay))
     if (isDeepStrictEqual(snapshot, await read(target, true))) return console.log(resource, 'repaired and verified')
   }

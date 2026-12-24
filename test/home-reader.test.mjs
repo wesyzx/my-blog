@@ -113,6 +113,21 @@ test('mainland ISR accepts published say data offline, including withdrawal, but
   assert.equal(reads, 3)
 })
 
+test('mainland workout ISR asks for current metrics without changing publication checks for other resources', async () => {
+  const env = { EDGE_KV_PROXY_URL: 'https://guanyan.me/kv-content' }
+  let marker = 'current'
+  const kv = serverModule('edgeone-kv', {}, { process: { env }, fetch: async url => {
+    assert.equal(url.search, url.pathname.endsWith('/workouts') ? '?current=1' : '?published=1')
+    return Response.json({}, { headers: { 'x-edge-kv': marker } })
+  } })
+  assert.ok(await kv.fetchEdgeKVProxy('workouts', undefined, true))
+  assert.equal(await kv.fetchEdgeKVProxy('say', undefined, true), null)
+  marker = 'hit'
+  assert.equal(await kv.fetchEdgeKVProxy('workouts', undefined, true), null)
+  marker = 'published'
+  assert.ok(await kv.fetchEdgeKVProxy('workouts', undefined, true))
+})
+
 test('KV timeout leaves workouts origin usable and fresh reads never replace ordinary data', async () => {
   const budgets = []
   const signals = { timeout(ms) {

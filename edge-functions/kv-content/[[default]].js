@@ -34,8 +34,9 @@ function validBody(body) {
   const parsed = JSON.parse(body)
   return parsed !== null && typeof parsed === 'object'
 }
-async function fetchSnapshot(route) {
+async function fetchSnapshot(route, noStore = false) {
   const response = await fetch(new URL(route.path, route.origin), {
+    ...(noStore ? { cache: 'no-store' } : {}),
     headers: { accept: 'application/json' }, redirect: 'error',
     signal: globalThis.AbortSignal?.timeout?.(3500),
   })
@@ -88,6 +89,124 @@ async function refreshOnMiss(kv, route) {
   })
   inFlight.set(route.key, task)
   return task
+}
+
+// Standalone Makers entry. Keep the public contract aligned with lib/mainland-publication.mjs.
+const workoutTypes = new Set(['Run', 'Ride', 'Swim', 'Hike', 'Walk', 'Stairs', 'Stretch', 'JumpRope', 'Workout'])
+const currentKey = 'current/workouts'
+const currentTTL = 60_000
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+function timestamp(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return false
+  return Number.isFinite(Date.parse(value)) && validDay(value.slice(0, 10))
+}
+function validDay(value) {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
+}
+const metric = value => Number.isFinite(value) && value >= 0
+const count = value => Number.isSafeInteger(value) && value >= 0
+
+const only = (record, fields) => Object.keys(record).every(key => fields.includes(key))
+const optionalMetrics = ['flightsClimbed', 'stepsClimbed', 'pace', 'activeEnergyKcal',
+  'averageHeartRateBpm', 'maxHeartRateBpm', 'averageCadenceRpm']
+
+// The public snapshot contains only the latest 50 activities, but all years.
+function validWorkouts(data) {
+  if (!object(data) || !only(data, ['schemaVersion', 'lastUpdated', 'summary', 'activities', 'heatmap']) ||
+      data.schemaVersion !== 1 || !timestamp(data.lastUpdated) || !object(data.summary) ||
+      !Array.isArray(data.activities) || data.activities.length > 50 || !Array.isArray(data.heatmap)) return false
+  const ids = new Set()
+  const dates = new Set()
+  return Object.entries(data.summary).every(([year, s]) =>
+    object(s) && only(s, ['year', 'totalActivities', 'totalDistanceMeters', 'totalDurationSeconds',
+      'totalElevationGainMeters', 'totalActiveEnergyKcal', 'activeEnergyActivityCount']) &&
+    Number.isInteger(s.year) && String(s.year) === year && s.year >= 2000 && s.year <= 2200 &&
+    count(s.totalActivities) && metric(s.totalDistanceMeters) && metric(s.totalDurationSeconds) &&
+    metric(s.totalElevationGainMeters) && (s.totalActiveEnergyKcal === undefined || metric(s.totalActiveEnergyKcal)) &&
+    (s.activeEnergyActivityCount === undefined || count(s.activeEnergyActivityCount))) &&
+    data.heatmap.every(day => {
+      if (!object(day) || !only(day, ['date', 'activityCount', 'distanceMeters']) ||
+           !validDay(day.date) ||
+          dates.has(day.date) || !count(day.activityCount) || (day.distanceMeters !== undefined && !metric(day.distanceMeters))) return false
+      dates.add(day.date)
+      return true
+    }) && data.activities.every(a => {
+      if (!object(a) || !(typeof a.id === 'string' && a.id.trim() || Number.isSafeInteger(a.id)) ||
+          ids.has(String(a.id)) || typeof a.type !== 'string' || !workoutTypes.has(a.type) ||
+          !timestamp(a.startedAt) || !metric(a.distanceMeters) || !metric(a.durationSeconds) ||
+          !metric(a.elevationGainMeters) || !only(a, ['id', 'type', 'startedAt', 'distanceMeters',
+            'durationSeconds', 'elevationGainMeters', ...optionalMetrics])) return false
+      ids.add(String(a.id))
+      return optionalMetrics.every(key => a[key] === undefined || metric(a[key]))
+    })
+}
+
+function workoutSnapshot(snapshot) {
+  if (!validWorkouts(snapshot)) throw new Error('invalid_workouts')
+  const version = Date.parse(snapshot.lastUpdated)
+  if (version <= 0 || version > Date.now() + 60_000) throw new Error('invalid_version')
+  return { version, snapshot }
+}
+
+async function originWorkouts() {
+  const snapshot = JSON.parse(await fetchSnapshot(ROUTES.workouts, true))
+  // Only the fixed origin may include a route. Never persist or serve it here.
+  if (Array.isArray(snapshot.activities)) {
+    for (const activity of snapshot.activities) delete activity.route
+  }
+  return workoutSnapshot(snapshot)
+}
+
+async function currentWorkouts(kv) {
+  let cached
+  try {
+    const record = JSON.parse(await kv.get(currentKey))
+    cached = workoutSnapshot(record.snapshot)
+    const age = Date.now() - record.fetchedAt
+    if (Number.isSafeInteger(record.fetchedAt) && age >= 0 && age < currentTTL) return cached
+  } catch {}
+  // Expiry triggers revalidation, including for empty withdrawals. Retain the
+  // highest valid generation if the origin fails or serves an older object.
+  const origin = await originWorkouts().catch(() => null)
+  if (!origin) return cached
+  const best = cached && cached.version >= origin.version ? cached : origin
+  try {
+    const stored = JSON.stringify({ fetchedAt: Date.now(), snapshot: best.snapshot })
+    if (new TextEncoder().encode(stored).length < MAX_BYTES) await kv.put(currentKey, stored)
+  } catch {}
+  return best
+}
+
+function sharedWorkouts(kv) {
+  if (!inFlight.has(currentKey)) {
+    const task = currentWorkouts(kv).finally(() => inFlight.delete(currentKey))
+    inFlight.set(currentKey, task)
+  }
+  return inFlight.get(currentKey)
+}
+
+async function readWorkouts(kv, publishedKey, publishedOnly, disabled) {
+  let published
+  try {
+    const raw = disabled ? null : await kv.get(publishedKey)
+    if (raw != null) {
+      const entry = publication(raw, 'workouts')
+      published = workoutSnapshot(entry.snapshot)
+      if (entry.version !== published.version) throw new Error('version_mismatch')
+    }
+  } catch {
+    published = null
+    if (publishedOnly) return json({ error: 'publication_unavailable' }, 503)
+  }
+  if (publishedOnly && !published) return json({ error: 'not_published' }, 404)
+  if (!publishedOnly) {
+    const current = await sharedWorkouts(kv)
+    if (current && (!published || current.version > published.version)) {
+      return snapshotResponse(JSON.stringify(current.snapshot), 'current')
+    }
+  }
+  if (published) return snapshotResponse(JSON.stringify(published.snapshot), 'published')
+  return json({ error: 'upstream_unavailable' }, 502)
 }
 
 // Per-isolate serialization only. KV get/put is not a distributed CAS.
@@ -171,6 +290,7 @@ export default async function onRequest(context) {
 
   if (mainland && url.pathname.startsWith('/kv-content/')) {
     const disabled = context.env?.MAINLAND_PUBLICATION_DISABLED === '1'
+    if (name === 'workouts') return readWorkouts(kv, publishedKey, url.searchParams.get('published') === '1', disabled)
     try {
       const raw = disabled ? null : await kv.get(publishedKey)
       if (raw != null) return snapshotResponse(JSON.stringify(publication(raw, name).snapshot), 'published')
